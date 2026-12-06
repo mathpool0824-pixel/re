@@ -215,25 +215,36 @@
                 <h2 class="text-xs sm:text-sm font-bold text-slate-800 truncate">직접 그리기</h2>
                 <span class="text-[10px] sm:text-[11px] text-slate-500 shrink-0">(회전축 왼쪽)</span>
               </div>
-              <div class="flex items-center bg-slate-200/80 p-0.5 rounded-lg shrink-0">
-                <button type="button" data-draw-mode="polygon" class="draw-mode-btn px-2 py-1 rounded-md text-[11px] font-bold bg-white text-indigo-700 shadow-sm transition-all">점 찍기</button>
-                <button type="button" data-draw-mode="freehand" class="draw-mode-btn px-2 py-1 rounded-md text-[11px] font-semibold text-slate-600 transition-all">자유선</button>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button id="btnToggleDrawing" type="button"
+                  class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white hover:bg-indigo-700 active:scale-95 transition-all shadow-sm flex items-center gap-1">
+                  <span>✏️ 그리기 켜기</span>
+                </button>
+                <div id="drawModeToggleGroup" class="flex items-center bg-slate-200/80 p-0.5 rounded-lg opacity-45 pointer-events-none transition-opacity">
+                  <button type="button" data-draw-mode="polygon" class="draw-mode-btn px-2 py-1 rounded-md text-[11px] font-bold bg-white text-indigo-700 shadow-sm transition-all">점 찍기</button>
+                  <button type="button" data-draw-mode="freehand" class="draw-mode-btn px-2 py-1 rounded-md text-[11px] font-semibold text-slate-600 transition-all">자유선</button>
+                </div>
               </div>
             </div>
 
-            <!-- 2D 작도 캔버스 컨테이너 -->
-            <div class="relative w-full aspect-[16/10] sm:aspect-[4/3] bg-white rounded-xl border border-slate-300 overflow-hidden shadow-inner">
-              <canvas id="drawCanvas" class="w-full h-full block touch-none-canvas cursor-crosshair"></canvas>
-              <div class="pointer-events-none absolute top-2 left-2 bg-white/90 backdrop-blur-sm border border-slate-200 px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-semibold text-slate-600">
-                ← 여기에 도형 그리기
+            <!-- 2D 작도 캔버스 컨테이너 (기본은 스크롤 보호 잠금 상태) -->
+            <div id="drawCanvasWrapper" class="relative w-full aspect-[16/10] sm:aspect-[4/3] bg-white rounded-xl border border-slate-300 overflow-hidden shadow-inner transition-all">
+              <canvas id="drawCanvas" class="w-full h-full block touch-pan-y pointer-events-none cursor-default"></canvas>
+              <div id="drawStatusBadge" class="pointer-events-none absolute top-2 left-2 bg-slate-100/95 backdrop-blur-sm border border-slate-300 px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-semibold text-slate-600">
+                🔒 스크롤 보호 중
               </div>
               <div class="pointer-events-none absolute top-2 right-2 bg-rose-50/95 border border-rose-200 px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-bold text-rose-600">
                 회전축 (y)
               </div>
+              <!-- 잠금 상태에서 탭으로 바로 그리기를 켤 수 있는 안내 버튼 (세로 드래그 시 스크롤 허용) -->
+              <button id="drawLockOverlayBtn" type="button"
+                class="touch-pan-y absolute bottom-2 left-1/2 -translate-x-1/2 bg-white/95 hover:bg-indigo-50 text-indigo-700 border border-indigo-200 shadow-sm px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1 whitespace-nowrap active:scale-95 transition-all">
+                <span>✏️ 직접 그리기 시작</span>
+              </button>
             </div>
 
-            <!-- 그리기 도구 바 -->
-            <div class="flex flex-wrap items-center justify-between gap-1.5">
+            <!-- 그리기 도구 바 (그리기 활성 시 조작 가능) -->
+            <div id="drawToolsBar" class="flex flex-wrap items-center justify-between gap-1.5 opacity-45 pointer-events-none transition-opacity">
               <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 cursor-pointer select-none">
                 <input id="chkGridSnap" type="checkbox" checked class="w-3.5 h-3.5 rounded text-indigo-600 focus:ring-indigo-500" />
                 <span>격자 스냅</span>
@@ -253,7 +264,7 @@
             </div>
 
             <p id="drawHintText" class="text-[11px] text-slate-500 leading-relaxed">
-              회전축 왼쪽에 점을 3개 이상 찍고 <strong>첫 점</strong>을 다시 누르거나 <strong>회전체 만들기</strong>를 누르세요. 축에서 떨어뜨려 그리면 내부에 빈 공간이 생깁니다.
+              스크롤 중 실수로 그려지지 않도록 잠겨 있습니다. 직접 그리려면 <strong>그리기 켜기</strong> 버튼을 눌러 주세요.
             </p>
           </div>
         </section>
@@ -415,83 +426,87 @@
     </div>
 
     <!-- ========== 오른쪽(모바일은 상단) 3D 시뮬레이션 무대 ========== -->
-    <section id="stageSection" class="relative shrink-0 h-[38dvh] min-h-[200px] max-h-[340px] md:flex-1 md:h-full md:min-h-0 md:max-h-none bg-gradient-to-br from-slate-100 via-indigo-50/40 to-sky-50/50 overflow-hidden select-none transition-[height] duration-200">
-      <!-- Three.js WebGL 캔버스 컨테이너 -->
-      <div id="threeContainer" class="w-full h-full touch-none-canvas cursor-grab active:cursor-grabbing"></div>
+    <section id="stageSection" class="relative shrink-0 h-[42dvh] min-h-[235px] max-h-[375px] md:flex-1 md:h-full md:min-h-0 md:max-h-none bg-gradient-to-br from-slate-100 via-indigo-50/40 to-sky-50/50 overflow-hidden select-none transition-[height] duration-200 flex flex-col">
+      <!-- 3D 캔버스 + 상단 오버레이 영역 (모바일에서 하단 회전 바가 분리되어 회전체를 가리지 않음) -->
+      <div class="relative flex-1 min-h-0 w-full overflow-hidden">
+        <!-- Three.js WebGL 캔버스 컨테이너 -->
+        <div id="threeContainer" class="w-full h-full touch-none-canvas cursor-grab active:cursor-grabbing"></div>
 
-      <!-- 좌측 상단 현재 도형 & 상태 배지 -->
-      <div class="absolute top-2 left-2 sm:top-3 sm:left-3 flex flex-wrap items-center gap-1 sm:gap-1.5 z-10 pointer-events-none max-w-[48%] sm:max-w-none">
-        <div class="bg-white/90 backdrop-blur-md px-2 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-xl border border-slate-200/80 shadow-sm flex items-center gap-1.5 sm:gap-2 min-w-0">
-          <span class="w-2 h-2 rounded-full bg-indigo-500 shrink-0"></span>
-          <span id="stageShapeName" class="text-[11px] sm:text-sm font-bold text-slate-800 truncate">원기둥 (직사각형)</span>
+        <!-- 좌측 상단 현재 도형 & 상태 배지 -->
+        <div class="absolute top-2 left-2 sm:top-3 sm:left-3 flex flex-wrap items-center gap-1 sm:gap-1.5 z-10 pointer-events-none max-w-[48%] sm:max-w-none">
+          <div class="bg-white/90 backdrop-blur-md px-2 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-xl border border-slate-200/80 shadow-sm flex items-center gap-1.5 sm:gap-2 min-w-0">
+            <span class="w-2 h-2 rounded-full bg-indigo-500 shrink-0"></span>
+            <span id="stageShapeName" class="text-[11px] sm:text-sm font-bold text-slate-800 truncate">원기둥 (직사각형)</span>
+          </div>
+          <div id="stageStatusPill" class="hidden sm:block bg-white/90 backdrop-blur-md px-2.5 py-1.5 rounded-xl border border-slate-200/80 shadow-sm text-xs font-semibold text-indigo-700 tabular-nums">
+            회전 360°
+          </div>
         </div>
-        <div id="stageStatusPill" class="hidden sm:block bg-white/90 backdrop-blur-md px-2.5 py-1.5 rounded-xl border border-slate-200/80 shadow-sm text-xs font-semibold text-indigo-700 tabular-nums">
-          회전 360°
+
+        <!-- 우측 상단 카메라 시점 & 와이어프레임 보기 퀵 버튼 -->
+        <div class="absolute top-2 right-2 sm:top-3 sm:right-3 flex flex-col items-end sm:flex-row sm:items-center gap-1 sm:gap-1.5 z-10">
+          <!-- 보기 방식 퀵 전환 (면 / 면+선 / 와이어) -->
+          <div class="flex items-center gap-0.5 sm:gap-1 bg-white/90 backdrop-blur-md p-0.5 sm:p-1 rounded-lg sm:rounded-xl border border-slate-200/80 shadow-sm" title="입체 / 와이어프레임 보기 전환">
+            <button type="button" data-render-mode="solid" class="render-mode-btn px-1.5 py-1 sm:px-2 sm:py-1.5 rounded-md sm:rounded-lg text-[11px] sm:text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition-all">면</button>
+            <button type="button" data-render-mode="overlay" class="render-mode-btn px-1.5 py-1 sm:px-2 sm:py-1.5 rounded-md sm:rounded-lg text-[11px] sm:text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-all">면+선</button>
+            <button type="button" data-render-mode="wireframe" class="render-mode-btn px-1.5 py-1 sm:px-2 sm:py-1.5 rounded-md sm:rounded-lg text-[11px] sm:text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-all flex items-center gap-1">
+              <svg class="hidden sm:block w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <ellipse cx="12" cy="6" rx="7" ry="2.5"></ellipse>
+                <ellipse cx="12" cy="18" rx="7" ry="2.5"></ellipse>
+                <path d="M5 6v12M19 6v12M12 3.5v17"></path>
+              </svg>
+              <span>와이어</span>
+            </button>
+          </div>
+
+          <!-- 카메라 시점 퀵 버튼 -->
+          <div class="flex items-center gap-0.5 sm:gap-1 bg-white/90 backdrop-blur-md p-0.5 sm:p-1 rounded-lg sm:rounded-xl border border-slate-200/80 shadow-sm">
+            <button type="button" data-cam="iso" class="cam-preset-btn px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-md sm:rounded-lg text-[11px] sm:text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition-all">입체</button>
+            <button type="button" data-cam="front" class="cam-preset-btn px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-md sm:rounded-lg text-[11px] sm:text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-all">정면</button>
+            <button type="button" data-cam="top" class="cam-preset-btn px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-md sm:rounded-lg text-[11px] sm:text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-all">위</button>
+          </div>
+        </div>
+
+        <!-- POE 예상하기 모드 가림막 오버레이 -->
+        <div id="poeOverlay" class="hidden absolute inset-0 z-20 bg-slate-900/75 backdrop-blur-md flex flex-col items-center justify-center p-3 sm:p-6 text-center text-white">
+          <div class="max-w-sm bg-white/10 border border-white/20 rounded-2xl sm:rounded-3xl p-4 sm:p-6 space-y-2.5 sm:space-y-4 shadow-2xl">
+            <div class="w-10 h-10 sm:w-14 sm:h-14 mx-auto rounded-xl sm:rounded-2xl bg-amber-400/20 border border-amber-300/40 flex items-center justify-center text-2xl sm:text-3xl">
+              🤔
+            </div>
+            <h3 class="text-sm sm:text-xl font-bold tracking-tight">어떤 회전체가 만들어질까요?</h3>
+            <p class="text-[11px] sm:text-sm text-slate-200 leading-relaxed">
+              평면도형을 회전축 주위로 1회전시켰을 때의 <strong>입체 모양, 내부 빈 공간, 그리고 단면</strong>을 먼저 상상해 보세요!
+            </p>
+            <button id="btnPoeReveal" type="button"
+              class="w-full py-2 sm:py-3 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold text-xs sm:text-sm shadow-lg active:scale-95 transition-all">
+              ✨ 3D 결과 확인하기
+            </button>
+          </div>
+        </div>
+
+        <!-- 인라인 토스트 알림 (alert 대체) -->
+        <div id="toastBox" class="pointer-events-none opacity-0 translate-y-2 transition-all duration-300 absolute top-12 sm:top-16 left-1/2 -translate-x-1/2 z-30 bg-slate-900/90 text-white text-xs sm:text-sm font-semibold px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-xl shadow-lg whitespace-nowrap max-w-[90%] truncate">
+          알림 메시지
         </div>
       </div>
 
-      <!-- 우측 상단 카메라 시점 & 와이어프레임 보기 퀵 버튼 -->
-      <div class="absolute top-2 right-2 sm:top-3 sm:right-3 flex flex-col items-end sm:flex-row sm:items-center gap-1 sm:gap-1.5 z-10">
-        <!-- 보기 방식 퀵 전환 (면 / 면+선 / 와이어) -->
-        <div class="flex items-center gap-0.5 sm:gap-1 bg-white/90 backdrop-blur-md p-0.5 sm:p-1 rounded-lg sm:rounded-xl border border-slate-200/80 shadow-sm" title="입체 / 와이어프레임 보기 전환">
-          <button type="button" data-render-mode="solid" class="render-mode-btn px-1.5 py-1 sm:px-2 sm:py-1.5 rounded-md sm:rounded-lg text-[11px] sm:text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition-all">면</button>
-          <button type="button" data-render-mode="overlay" class="render-mode-btn px-1.5 py-1 sm:px-2 sm:py-1.5 rounded-md sm:rounded-lg text-[11px] sm:text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-all">면+선</button>
-          <button type="button" data-render-mode="wireframe" class="render-mode-btn px-1.5 py-1 sm:px-2 sm:py-1.5 rounded-md sm:rounded-lg text-[11px] sm:text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-all flex items-center gap-1">
-            <svg class="hidden sm:block w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <ellipse cx="12" cy="6" rx="7" ry="2.5"></ellipse>
-              <ellipse cx="12" cy="18" rx="7" ry="2.5"></ellipse>
-              <path d="M5 6v12M19 6v12M12 3.5v17"></path>
-            </svg>
-            <span>와이어</span>
-          </button>
-        </div>
-
-        <!-- 카메라 시점 퀵 버튼 -->
-        <div class="flex items-center gap-0.5 sm:gap-1 bg-white/90 backdrop-blur-md p-0.5 sm:p-1 rounded-lg sm:rounded-xl border border-slate-200/80 shadow-sm">
-          <button type="button" data-cam="iso" class="cam-preset-btn px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-md sm:rounded-lg text-[11px] sm:text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition-all">입체</button>
-          <button type="button" data-cam="front" class="cam-preset-btn px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-md sm:rounded-lg text-[11px] sm:text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-all">정면</button>
-          <button type="button" data-cam="top" class="cam-preset-btn px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-md sm:rounded-lg text-[11px] sm:text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-all">위</button>
-        </div>
-      </div>
-
-      <!-- 하단 빠른 회전 조작 바 (어느 탭에 있든 즉시 회전 체험 가능) -->
-      <div class="absolute bottom-2 left-2 right-2 sm:bottom-3 sm:left-3 sm:right-3 flex items-center justify-between gap-2 sm:gap-3 pointer-events-none z-10">
-        <div class="hidden sm:flex items-center gap-1.5 bg-white/85 backdrop-blur-sm px-3 py-1.5 rounded-xl border border-slate-200/80 text-[11px] font-medium text-slate-600 shadow-sm">
+      <!-- 하단 빠른 1회전 조작 바: 모바일에서는 3D 영역 아래쪽에 독립 배치(회전체 가림 방지), 태블릿·PC에서는 플로팅 -->
+      <div class="shrink-0 bg-white/95 border-t border-slate-200 px-2.5 py-1.5 flex items-center justify-between gap-2 z-10 md:border-t-0 md:bg-transparent md:px-0 md:py-0 md:absolute md:bottom-3 md:left-3 md:right-3 md:pointer-events-none">
+        <div class="hidden md:flex items-center gap-1.5 bg-white/85 backdrop-blur-sm px-3 py-1.5 rounded-xl border border-slate-200/80 text-[11px] font-medium text-slate-600 shadow-sm">
           <span>🖱️ 드래그: 자유 회전</span>
           <span class="text-slate-300">|</span>
           <span>휠·핀치: 확대/축소</span>
         </div>
 
-        <div class="pointer-events-auto ml-auto flex items-center gap-1.5 sm:gap-2 bg-white/95 backdrop-blur-md px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl sm:rounded-2xl border border-slate-200 shadow-md">
-          <button id="btnMiniPlay" type="button" title="회전 재생/정지"
-            class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center active:scale-95 transition-all shrink-0">
-            <svg id="miniPlayIcon" class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+        <div class="pointer-events-auto w-full md:w-auto md:ml-auto flex items-center gap-2 md:bg-white/95 md:backdrop-blur-md md:px-3 md:py-2 md:rounded-2xl md:border md:border-slate-200 md:shadow-md">
+          <button id="btnMiniPlay" type="button" title="1회전 재생/정지"
+            class="h-8 px-2.5 sm:px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-1 active:scale-95 transition-all shrink-0 shadow-sm">
+            <svg id="miniPlayIcon" class="w-3.5 h-3.5 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <span id="miniPlayText">1회전</span>
           </button>
-          <input id="miniRotSlider" type="range" min="0" max="360" step="1" value="360" class="w-24 sm:w-36" />
-          <span id="miniRotLabel" class="text-[11px] sm:text-xs font-bold text-indigo-700 w-8 sm:w-9 text-right tabular-nums">360°</span>
+          <input id="miniRotSlider" type="range" min="0" max="360" step="1" value="360" class="flex-1 min-w-0 md:w-36 md:flex-none" />
+          <span id="miniRotLabel" class="text-xs font-bold text-indigo-700 w-9 text-right tabular-nums shrink-0">360°</span>
         </div>
-      </div>
-
-      <!-- POE 예상하기 모드 가림막 오버레이 -->
-      <div id="poeOverlay" class="hidden absolute inset-0 z-20 bg-slate-900/75 backdrop-blur-md flex flex-col items-center justify-center p-3 sm:p-6 text-center text-white">
-        <div class="max-w-sm bg-white/10 border border-white/20 rounded-2xl sm:rounded-3xl p-4 sm:p-6 space-y-2.5 sm:space-y-4 shadow-2xl">
-          <div class="w-10 h-10 sm:w-14 sm:h-14 mx-auto rounded-xl sm:rounded-2xl bg-amber-400/20 border border-amber-300/40 flex items-center justify-center text-2xl sm:text-3xl">
-            🤔
-          </div>
-          <h3 class="text-sm sm:text-xl font-bold tracking-tight">어떤 회전체가 만들어질까요?</h3>
-          <p class="text-[11px] sm:text-sm text-slate-200 leading-relaxed">
-            평면도형을 회전축 주위로 1회전시켰을 때의 <strong>입체 모양, 내부 빈 공간, 그리고 단면</strong>을 먼저 상상해 보세요!
-          </p>
-          <button id="btnPoeReveal" type="button"
-            class="w-full py-2 sm:py-3 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold text-xs sm:text-sm shadow-lg active:scale-95 transition-all">
-            ✨ 3D 결과 확인하기
-          </button>
-        </div>
-      </div>
-
-      <!-- 인라인 토스트 알림 (alert 대체) -->
-      <div id="toastBox" class="pointer-events-none opacity-0 translate-y-2 transition-all duration-300 absolute top-12 sm:top-16 left-1/2 -translate-x-1/2 z-30 bg-slate-900/90 text-white text-xs sm:text-sm font-semibold px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-xl shadow-lg whitespace-nowrap max-w-[90%] truncate">
-        알림 메시지
       </div>
     </section>
   </main>
@@ -509,6 +524,7 @@
         shapeLabel: '원기둥 (직사각형)',
         profile: [],                // 완성된 2D 닫힌 다각형 [{ r, y }, ...] (CCW 정렬, r >= 0)
         draftPoints: [],            // 사용자가 현재 그리고 있는 미완성 점 목록 [{ r, y }, ...]
+        isDrawingEnabled: false,    // 직접 그리기 활성화 여부 (기본 꺼짐: 모바일 스크롤 오작동 방지)
         isFreehandDrawing: false,
         drawMode: 'polygon',        // 'polygon' | 'freehand'
         gridSnap: true,
@@ -1388,6 +1404,7 @@
       }
 
       function handleDrawPointerDown(e) {
+        if (!state.isDrawingEnabled) return;
         e.preventDefault();
         drawCanvas.setPointerCapture(e.pointerId);
 
@@ -1412,6 +1429,7 @@
       }
 
       function handleDrawPointerMove(e) {
+        if (!state.isDrawingEnabled) return;
         if (state.drawMode === 'freehand' && state.isFreehandDrawing) {
           const pt = drawCanvasToWorld(e.clientX, e.clientY, false);
           const last = state.draftPoints[state.draftPoints.length - 1];
@@ -1426,6 +1444,7 @@
       }
 
       function handleDrawPointerUp(e) {
+        if (!state.isDrawingEnabled) return;
         if (state.drawMode === 'freehand' && state.isFreehandDrawing) {
           finishFreehandStroke();
         }
@@ -1473,6 +1492,7 @@
 
         renderDrawCanvas();
         rebuild3DScene();
+        setDrawingEnabled(false);
         showToast('직접 그린 평면도형으로 회전체를 만들었습니다!');
       }
 
@@ -1817,6 +1837,7 @@
 
         renderDrawCanvas();
         rebuild3DScene();
+        setDrawingEnabled(false);
       }
 
       function updateHollowBadge() {
@@ -1869,19 +1890,25 @@
         const playIcon = document.getElementById('playRotIcon');
         const playText = document.getElementById('playRotText');
         const miniIcon = document.getElementById('miniPlayIcon');
+        const miniText = document.getElementById('miniPlayText');
         if (state.isPlaying) {
           if (playIcon) playIcon.textContent = '⏸';
           if (playText) playText.textContent = '회전 일시정지';
           if (miniIcon) miniIcon.innerHTML = '<rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/>';
+          if (miniText) miniText.textContent = '정지';
         } else {
           if (playIcon) playIcon.textContent = '▶';
           if (playText) playText.textContent = '360° 회전 애니메이션 재생';
           if (miniIcon) miniIcon.innerHTML = '<path d="M8 5v14l11-7z"/>';
+          if (miniText) miniText.textContent = '1회전';
         }
       }
 
       function setActiveTab(tabKey) {
         state.activeTab = tabKey;
+        if (tabKey !== 'shape') {
+          setDrawingEnabled(false);
+        }
         document.querySelectorAll('.tab-btn').forEach((btn) => {
           const active = btn.dataset.tab === tabKey;
           btn.classList.toggle('bg-white', active);
@@ -1925,12 +1952,88 @@
           btn.classList.toggle('font-semibold', !active);
         });
 
+        updateDrawHintText();
+        renderDrawCanvas();
+      }
+
+      /** 직접 그리기 안내 문구 갱신 */
+      function updateDrawHintText() {
         const hint = document.getElementById('drawHintText');
-        if (hint) {
-          hint.innerHTML = mode === 'polygon'
-            ? '회전축 왼쪽에 점을 3개 이상 찍고 <strong>첫 점</strong>을 다시 누르거나 <strong>회전체 만들기</strong>를 누르세요. 축에서 떨어뜨려 그리면 내부에 빈 공간이 생깁니다.'
-            : '회전축 왼쪽에서 마우스나 손가락을 떼지 않고 <strong>자유롭게 한 바퀴 그려</strong> 보세요. 손을 떼면 자동으로 닫힌 회전체가 만들어집니다.';
+        if (!hint) return;
+        if (!state.isDrawingEnabled) {
+          hint.innerHTML = '스크롤 중 실수로 그려지지 않도록 잠겨 있습니다. 직접 그리려면 <strong>그리기 켜기</strong> 버튼을 눌러 주세요.';
+          return;
         }
+        hint.innerHTML = state.drawMode === 'polygon'
+          ? '회전축 왼쪽에 점을 3개 이상 찍고 <strong>첫 점</strong>을 다시 누르거나 <strong>회전체 만들기</strong>를 누르세요. 축에서 떨어뜨려 그리면 내부에 빈 공간이 생깁니다.'
+          : '회전축 왼쪽에서 마우스나 손가락을 떼지 않고 <strong>자유롭게 한 바퀴 그려</strong> 보세요. 손을 떼면 자동으로 닫힌 회전체가 만들어집니다.';
+      }
+
+      /** 직접 그리기 모드 켜기/끄기 전환 (모바일 스크롤 충돌 원천 차단) */
+      function setDrawingEnabled(enabled) {
+        state.isDrawingEnabled = Boolean(enabled);
+        if (!state.isDrawingEnabled) {
+          state.draftPoints = [];
+          state.isFreehandDrawing = false;
+          state.hoverDrawPt = null;
+        }
+
+        const btnToggle = document.getElementById('btnToggleDrawing');
+        const modeGroup = document.getElementById('drawModeToggleGroup');
+        const toolsBar = document.getElementById('drawToolsBar');
+        const wrapper = document.getElementById('drawCanvasWrapper');
+        const statusBadge = document.getElementById('drawStatusBadge');
+        const lockOverlayBtn = document.getElementById('drawLockOverlayBtn');
+
+        if (drawCanvas) {
+          drawCanvas.classList.toggle('touch-none-canvas', state.isDrawingEnabled);
+          drawCanvas.classList.toggle('cursor-crosshair', state.isDrawingEnabled);
+          drawCanvas.classList.toggle('touch-pan-y', !state.isDrawingEnabled);
+          drawCanvas.classList.toggle('pointer-events-none', !state.isDrawingEnabled);
+          drawCanvas.classList.toggle('cursor-default', !state.isDrawingEnabled);
+        }
+
+        if (wrapper) {
+          wrapper.classList.toggle('border-emerald-400', state.isDrawingEnabled);
+          wrapper.classList.toggle('ring-2', state.isDrawingEnabled);
+          wrapper.classList.toggle('ring-emerald-200', state.isDrawingEnabled);
+          wrapper.classList.toggle('border-slate-300', !state.isDrawingEnabled);
+        }
+
+        if (btnToggle) {
+          if (state.isDrawingEnabled) {
+            btnToggle.innerHTML = '<span>🔒 그리기 끄기</span>';
+            btnToggle.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 text-white hover:bg-emerald-700 active:scale-95 transition-all shadow-sm flex items-center gap-1';
+          } else {
+            btnToggle.innerHTML = '<span>✏️ 그리기 켜기</span>';
+            btnToggle.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white hover:bg-indigo-700 active:scale-95 transition-all shadow-sm flex items-center gap-1';
+          }
+        }
+
+        if (modeGroup) {
+          modeGroup.classList.toggle('opacity-45', !state.isDrawingEnabled);
+          modeGroup.classList.toggle('pointer-events-none', !state.isDrawingEnabled);
+        }
+        if (toolsBar) {
+          toolsBar.classList.toggle('opacity-45', !state.isDrawingEnabled);
+          toolsBar.classList.toggle('pointer-events-none', !state.isDrawingEnabled);
+        }
+
+        if (statusBadge) {
+          if (state.isDrawingEnabled) {
+            statusBadge.textContent = '✏️ 여기에 도형 그리기';
+            statusBadge.className = 'pointer-events-none absolute top-2 left-2 bg-emerald-50/95 backdrop-blur-sm border border-emerald-300 px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-bold text-emerald-700';
+          } else {
+            statusBadge.textContent = '🔒 스크롤 보호 중';
+            statusBadge.className = 'pointer-events-none absolute top-2 left-2 bg-slate-100/95 backdrop-blur-sm border border-slate-300 px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-semibold text-slate-600';
+          }
+        }
+
+        if (lockOverlayBtn) {
+          lockOverlayBtn.classList.toggle('hidden', state.isDrawingEnabled);
+        }
+
+        updateDrawHintText();
         renderDrawCanvas();
       }
 
@@ -2042,9 +2145,9 @@
         if (!stage) return;
 
         const sizeMap = {
-          stage: ['h-[56dvh]', 'min-h-[250px]', 'max-h-[480px]'],
-          balanced: ['h-[38dvh]', 'min-h-[200px]', 'max-h-[340px]'],
-          panel: ['h-[24dvh]', 'min-h-[145px]', 'max-h-[220px]']
+          stage: ['h-[58dvh]', 'min-h-[275px]', 'max-h-[500px]'],
+          balanced: ['h-[42dvh]', 'min-h-[235px]', 'max-h-[375px]'],
+          panel: ['h-[28dvh]', 'min-h-[180px]', 'max-h-[250px]']
         };
 
         Object.values(sizeMap).flat().forEach((cls) => stage.classList.remove(cls));
@@ -2076,13 +2179,13 @@
         document.querySelectorAll('.tab-btn').forEach((btn) => {
           btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
         });
-
-        // 기본 도형 프리셋
-        document.querySelectorAll('.preset-btn').forEach((btn) => {
-          btn.addEventListener('click', () => loadPreset(btn.dataset.preset));
+        // 2D 그리기 활성화 토글 및 모드·도구
+        document.getElementById('btnToggleDrawing').addEventListener('click', () => {
+          setDrawingEnabled(!state.isDrawingEnabled);
         });
-
-        // 2D 그리기 모드 및 도구
+        document.getElementById('drawLockOverlayBtn').addEventListener('click', () => {
+          setDrawingEnabled(true);
+        });
         document.querySelectorAll('.draw-mode-btn').forEach((btn) => {
           btn.addEventListener('click', () => setDrawMode(btn.dataset.drawMode));
         });
@@ -2239,6 +2342,7 @@
           initSlicePreviewCanvas();
           bindUIEvents();
           loadPreset('cylinder');
+          setDrawingEnabled(false);
           setRenderMode('solid');
           setCameraPreset('iso');
           handleResize();
