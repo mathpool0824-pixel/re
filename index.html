@@ -3,38 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>회전체 탐구 랩 · 중1 수학 3D 시뮬레이션</title>
+  <title>회전체 탐구 랩 - 중1 수학 3D 시뮬레이션</title>
 
-  <!-- Pretendard 한글 폰트 & Tailwind CSS -->
+  <!-- Pretendard 폰트 및 Tailwind CSS / Three.js 로드 -->
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" />
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Three.js r128 -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['"Pretendard Variable"', 'Pretendard', 'Inter', 'system-ui', 'sans-serif'],
-          },
-          colors: {
-            brand: {
-              50: '#eef2ff',
-              100: '#e0e7ff',
-              500: '#4f46e5',
-              600: '#4338ca',
-              700: '#3730a3',
-            }
-          }
-        }
-      }
-    };
-  </script>
-
   <style>
-    /* 기본 폰트 및 스크롤 동작 최적화 */
+    /* 기본 폰트 및 뷰포트 고정 최적화 */
     html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
       font-family: "Pretendard Variable", Pretendard, Inter, -apple-system, BlinkMacSystemFont, sans-serif;
       overscroll-behavior: none;
     }
@@ -46,28 +27,25 @@
       -webkit-user-select: none;
     }
 
-    /* 커스텀 레인지 슬라이더 스타일 */
+    /* 커스텀 슬라이더 스타일 */
     input[type="range"] {
       -webkit-appearance: none;
       appearance: none;
-      background: transparent;
-      cursor: pointer;
-    }
-    input[type="range"]::-webkit-slider-runnable-track {
-      height: 8px;
-      border-radius: 9999px;
       background: #e2e8f0;
+      height: 6px;
+      border-radius: 9999px;
+      outline: none;
     }
     input[type="range"]::-webkit-slider-thumb {
       -webkit-appearance: none;
       appearance: none;
-      width: 20px;
-      height: 20px;
-      border-radius: 50%;
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
       background: #4f46e5;
-      border: 3px solid #ffffff;
-      box-shadow: 0 2px 6px rgba(79, 70, 229, 0.4);
-      margin-top: -6px;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(79, 70, 229, 0.35);
+      cursor: pointer;
       transition: transform 0.15s ease;
     }
     input[type="range"]::-webkit-slider-thumb:hover {
@@ -75,10 +53,13 @@
     }
     input[type="range"].rose-slider::-webkit-slider-thumb {
       background: #e11d48;
-      box-shadow: 0 2px 6px rgba(225, 29, 72, 0.4);
+      box-shadow: 0 2px 6px rgba(225, 29, 72, 0.35);
     }
 
-    /* 스크롤바 깔끔하게 정리 */
+    /* 독립 스크롤바 스타일 */
+    .custom-scroll {
+      -webkit-overflow-scrolling: touch;
+    }
     .custom-scroll::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -90,44 +71,68 @@
     .custom-scroll::-webkit-scrollbar-track {
       background: transparent;
     }
+
+    /* 스마트폰 가로 모드 전용: 화면 높이가 낮을 때 자동으로 좌우 2단 분할 */
+    @media (max-height: 520px) and (min-width: 560px) and (max-width: 767px) {
+      #mainWorkspace {
+        flex-direction: row !important;
+      }
+      #controlAside {
+        width: 300px !important;
+        flex: 0 0 300px !important;
+        height: 100% !important;
+        border-top: 0 !important;
+        border-right: 1px solid #e2e8f0 !important;
+      }
+      #mobileSplitter {
+        display: none !important;
+      }
+      #stageSection {
+        flex: 1 1 0% !important;
+        height: 100% !important;
+        min-height: 0 !important;
+        max-height: none !important;
+      }
+    }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col lg:h-screen lg:overflow-hidden">
+<body class="bg-slate-50 text-slate-800 h-[100dvh] w-full overflow-hidden flex flex-col">
 
   <!-- ==================== 상단 헤더 바 ==================== -->
-  <header class="bg-white border-b border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 z-20 shrink-0 shadow-xs">
-    <div class="flex items-center gap-2.5">
-      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-sky-500 flex items-center justify-center text-white shadow-sm">
+  <header class="bg-white border-b border-slate-200 px-3 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2 z-20 shrink-0 shadow-sm">
+    <div class="flex items-center gap-2 sm:gap-2.5 min-w-0">
+      <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-sky-500 flex items-center justify-center text-white shadow-sm shrink-0">
         <!-- 회전체 아이콘 SVG -->
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <ellipse cx="12" cy="5" rx="7" ry="3"></ellipse>
           <path d="M5 5v14c0 1.66 3.13 3 7 3s7-1.34 7-3V5"></path>
           <path stroke-dasharray="2 2" d="M12 2v20"></path>
         </svg>
       </div>
-      <div>
-        <div class="flex items-center gap-2">
-          <h1 class="text-base sm:text-lg font-bold text-slate-900 tracking-tight">회전체 탐구 랩</h1>
-          <span class="hidden sm:inline-block text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">중1 수학</span>
+      <div class="min-w-0">
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <h1 class="text-sm sm:text-lg font-bold text-slate-900 tracking-tight truncate">회전체 탐구 랩</h1>
+          <span class="hidden sm:inline-block text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 shrink-0">중1 수학</span>
         </div>
-        <p class="text-xs text-slate-500 hidden md:block">평면도형을 회전축 주위로 돌려 입체도형과 단면의 성질을 탐구해 보세요</p>
+        <p class="text-xs text-slate-500 hidden lg:block">평면도형을 회전축 주위로 돌려 입체도형과 단면의 성질을 탐구해 보세요</p>
       </div>
     </div>
 
     <!-- 우측 수업 보조 도구 (POE 가리기 & 카메라 리셋) -->
-    <div class="flex items-center gap-2">
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
       <button id="btnPoeToggle" type="button"
-        class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-all bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100 active:scale-95">
-        <svg id="poeIconEye" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        class="flex items-center gap-1 sm:gap-1.5 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-all bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100 active:scale-95">
+        <svg id="poeIconEye" class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
           <line x1="1" y1="1" x2="23" y2="23"></line>
         </svg>
-        <span id="poeToggleText">예상하기(3D 숨김)</span>
+        <span id="poeToggleText" class="hidden sm:inline">예상하기(3D 숨김)</span>
+        <span id="poeToggleTextMobile" class="sm:hidden">3D 숨김</span>
       </button>
 
       <button id="btnResetCamera" type="button" title="3D 시점 초기화"
-        class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 active:scale-95 transition-all">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        class="flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 active:scale-95 transition-all">
+        <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
           <path d="M3 3v5h5"></path>
         </svg>
@@ -136,67 +141,67 @@
     </div>
   </header>
 
-  <!-- ==================== 메인 워크스페이스 (반응형 2단 레이아웃) ==================== -->
-  <main class="flex-1 flex flex-col-reverse lg:flex-row overflow-y-auto lg:overflow-hidden">
+  <!-- ==================== 메인 워크스페이스 (모바일 상하 분할 / 태블릿·PC 좌우 분할) ==================== -->
+  <main id="mainWorkspace" class="flex-1 min-h-0 flex flex-col-reverse md:flex-row overflow-hidden">
 
-    <!-- ========== 왼쪽 컨트롤 & 2D 작도 패널 ========== -->
-    <aside class="w-full lg:w-[410px] xl:w-[440px] bg-white border-t lg:border-t-0 lg:border-r border-slate-200 flex flex-col shrink-0 lg:h-full">
+    <!-- ========== 왼쪽(모바일은 하단) 컨트롤 & 2D 작도 패널 ========== -->
+    <aside id="controlAside" class="w-full flex-1 min-h-0 md:flex-none md:w-[340px] lg:w-[410px] xl:w-[440px] bg-white border-t md:border-t-0 md:border-r border-slate-200 flex flex-col overflow-hidden md:h-full">
 
       <!-- 3단계 수업 흐름 탭 -->
-      <div class="grid grid-cols-3 gap-1.5 p-2.5 bg-slate-100/80 border-b border-slate-200 shrink-0">
-        <button data-tab="shape" class="tab-btn active flex flex-col sm:flex-row items-center justify-center gap-1 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all bg-white text-indigo-700 shadow-sm">
-          <span class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[11px] flex items-center justify-center">1</span>
-          <span>도형·그리기</span>
+      <div class="grid grid-cols-3 gap-1 sm:gap-1.5 p-2 sm:p-2.5 bg-slate-100/80 border-b border-slate-200 shrink-0">
+        <button type="button" data-tab="shape" class="tab-btn active flex items-center justify-center gap-1 py-2 sm:py-2.5 px-1.5 sm:px-2 rounded-xl text-xs sm:text-sm font-bold transition-all bg-white text-indigo-700 shadow-sm">
+          <span class="tab-num w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-indigo-600 text-white text-[10px] sm:text-[11px] flex items-center justify-center shrink-0">1</span>
+          <span class="truncate">도형·그리기</span>
         </button>
-        <button data-tab="rotate" class="tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900">
-          <span class="w-5 h-5 rounded-full bg-slate-300 text-slate-700 text-[11px] flex items-center justify-center">2</span>
-          <span>회전·내부</span>
+        <button type="button" data-tab="rotate" class="tab-btn flex items-center justify-center gap-1 py-2 sm:py-2.5 px-1.5 sm:px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900">
+          <span class="tab-num w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-slate-300 text-slate-700 text-[10px] sm:text-[11px] flex items-center justify-center shrink-0">2</span>
+          <span class="truncate">회전·내부</span>
         </button>
-        <button data-tab="slice" class="tab-btn flex flex-col sm:flex-row items-center justify-center gap-1 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900">
-          <span class="w-5 h-5 rounded-full bg-slate-300 text-slate-700 text-[11px] flex items-center justify-center">3</span>
-          <span>단면 자르기</span>
+        <button type="button" data-tab="slice" class="tab-btn flex items-center justify-center gap-1 py-2 sm:py-2.5 px-1.5 sm:px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900">
+          <span class="tab-num w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-slate-300 text-slate-700 text-[10px] sm:text-[11px] flex items-center justify-center shrink-0">3</span>
+          <span class="truncate">단면 자르기</span>
         </button>
       </div>
 
-      <!-- 탭 컨텐츠 영역 -->
-      <div class="flex-1 overflow-y-auto custom-scroll p-4 space-y-4">
+      <!-- 탭 컨텐츠 영역 (모바일/태블릿/PC 독립 스크롤) -->
+      <div class="flex-1 min-h-0 overflow-y-auto custom-scroll p-3 sm:p-4 space-y-3 sm:space-y-4">
 
-        <!-- [탭 1] 기본 도형 선택 및 2D 평면도형 직접 그리기 -->
-        <section id="panel-shape" class="tab-panel space-y-4">
+        <!-- ==================== [탭 1] 기본 도형 선택 및 2D 직접 그리기 ==================== -->
+        <section id="panel-shape" class="tab-panel space-y-3 sm:space-y-4">
           <!-- 기본 도형 프리셋 -->
           <div>
-            <div class="flex items-center justify-between mb-2">
-              <h2 class="text-sm font-bold text-slate-800">기본 평면도형 불러오기</h2>
-              <span id="hollowStatusBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">회전축에 붙음</span>
+            <div class="flex items-center justify-between mb-1.5 sm:mb-2">
+              <h2 class="text-xs sm:text-sm font-bold text-slate-800">기본 평면도형 불러오기</h2>
+              <span id="hollowStatusBadge" class="text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">회전축에 붙음</span>
             </div>
-            <div class="grid grid-cols-3 gap-2">
-              <button data-preset="cylinder" class="preset-btn px-2 py-2.5 rounded-xl border text-xs font-semibold transition-all flex flex-col items-center gap-1 bg-indigo-50 border-indigo-400 text-indigo-800 shadow-xs">
-                <span class="text-base leading-none">▭</span>
+            <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
+              <button type="button" data-preset="cylinder" class="preset-btn px-1.5 py-2 sm:px-2 sm:py-2.5 rounded-xl border text-xs font-semibold transition-all flex flex-col items-center gap-0.5 sm:gap-1 bg-indigo-50 border-indigo-400 text-indigo-800 shadow-sm">
+                <span class="text-sm sm:text-base leading-none">▭</span>
                 <span>원기둥</span>
                 <span class="text-[10px] font-normal text-slate-500">직사각형</span>
               </button>
-              <button data-preset="cone" class="preset-btn px-2 py-2.5 rounded-xl border text-xs font-semibold transition-all flex flex-col items-center gap-1 bg-white border-slate-200 text-slate-700 hover:bg-slate-50">
-                <span class="text-base leading-none">⊿</span>
+              <button type="button" data-preset="cone" class="preset-btn px-1.5 py-2 sm:px-2 sm:py-2.5 rounded-xl border text-xs font-semibold transition-all flex flex-col items-center gap-0.5 sm:gap-1 bg-white border-slate-200 text-slate-700 hover:bg-slate-50">
+                <span class="text-sm sm:text-base leading-none">⊿</span>
                 <span>원뿔</span>
                 <span class="text-[10px] font-normal text-slate-500">직각삼각형</span>
               </button>
-              <button data-preset="frustum" class="preset-btn px-2 py-2.5 rounded-xl border text-xs font-semibold transition-all flex flex-col items-center gap-1 bg-white border-slate-200 text-slate-700 hover:bg-slate-50">
-                <span class="text-base leading-none">⏢</span>
+              <button type="button" data-preset="frustum" class="preset-btn px-1.5 py-2 sm:px-2 sm:py-2.5 rounded-xl border text-xs font-semibold transition-all flex flex-col items-center gap-0.5 sm:gap-1 bg-white border-slate-200 text-slate-700 hover:bg-slate-50">
+                <span class="text-sm sm:text-base leading-none">⏢</span>
                 <span>원뿔대</span>
                 <span class="text-[10px] font-normal text-slate-500">사다리꼴</span>
               </button>
-              <button data-preset="sphere" class="preset-btn px-2 py-2.5 rounded-xl border text-xs font-semibold transition-all flex flex-col items-center gap-1 bg-white border-slate-200 text-slate-700 hover:bg-slate-50">
-                <span class="text-base leading-none">◐</span>
+              <button type="button" data-preset="sphere" class="preset-btn px-1.5 py-2 sm:px-2 sm:py-2.5 rounded-xl border text-xs font-semibold transition-all flex flex-col items-center gap-0.5 sm:gap-1 bg-white border-slate-200 text-slate-700 hover:bg-slate-50">
+                <span class="text-sm sm:text-base leading-none">◐</span>
                 <span>구</span>
                 <span class="text-[10px] font-normal text-slate-500">반원</span>
               </button>
-              <button data-preset="hollowCylinder" class="preset-btn px-2 py-2.5 rounded-xl border text-xs font-semibold transition-all flex flex-col items-center gap-1 bg-white border-slate-200 text-slate-700 hover:bg-slate-50">
-                <span class="text-base leading-none">▯</span>
+              <button type="button" data-preset="hollowCylinder" class="preset-btn px-1.5 py-2 sm:px-2 sm:py-2.5 rounded-xl border text-xs font-semibold transition-all flex flex-col items-center gap-0.5 sm:gap-1 bg-white border-slate-200 text-slate-700 hover:bg-slate-50">
+                <span class="text-sm sm:text-base leading-none">▯</span>
                 <span>속 빈 원기둥</span>
                 <span class="text-[10px] font-normal text-slate-500">축과 떨어짐</span>
               </button>
-              <button data-preset="torus" class="preset-btn px-2 py-2.5 rounded-xl border text-xs font-semibold transition-all flex flex-col items-center gap-1 bg-white border-slate-200 text-slate-700 hover:bg-slate-50">
-                <span class="text-base leading-none">◯</span>
+              <button type="button" data-preset="torus" class="preset-btn px-1.5 py-2 sm:px-2 sm:py-2.5 rounded-xl border text-xs font-semibold transition-all flex flex-col items-center gap-0.5 sm:gap-1 bg-white border-slate-200 text-slate-700 hover:bg-slate-50">
+                <span class="text-sm sm:text-base leading-none">◯</span>
                 <span>도넛(원환)</span>
                 <span class="text-[10px] font-normal text-slate-500">떨어진 원</span>
               </button>
@@ -204,254 +209,235 @@
           </div>
 
           <!-- 2D 직접 그리기 영역 -->
-          <div class="bg-slate-50 rounded-2xl border border-slate-200 p-3 space-y-2.5">
-            <div class="flex items-center justify-between">
-              <h2 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
-                <span>직접 그리기</span>
-                <span class="text-[11px] font-normal text-slate-500">(회전축 왼쪽)</span>
-              </h2>
-              <!-- 그리기 모드 전환 -->
-              <div class="flex bg-slate-200/80 p-0.5 rounded-lg text-[11px] font-semibold">
-                <button id="modePolygon" class="px-2.5 py-1 rounded-md bg-white text-indigo-700 shadow-xs transition-all">점 찍기</button>
-                <button id="modeFreehand" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition-all">자유선</button>
+          <div class="bg-slate-50 rounded-2xl border border-slate-200 p-2.5 sm:p-3 space-y-2 sm:space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <h2 class="text-xs sm:text-sm font-bold text-slate-800 truncate">직접 그리기</h2>
+                <span class="text-[10px] sm:text-[11px] text-slate-500 shrink-0">(회전축 왼쪽)</span>
+              </div>
+              <div class="flex items-center bg-slate-200/80 p-0.5 rounded-lg shrink-0">
+                <button type="button" data-draw-mode="polygon" class="draw-mode-btn px-2 py-1 rounded-md text-[11px] font-bold bg-white text-indigo-700 shadow-sm transition-all">점 찍기</button>
+                <button type="button" data-draw-mode="freehand" class="draw-mode-btn px-2 py-1 rounded-md text-[11px] font-semibold text-slate-600 transition-all">자유선</button>
               </div>
             </div>
 
             <!-- 2D 작도 캔버스 컨테이너 -->
-            <div class="relative w-full aspect-[4/3] bg-white rounded-xl border border-slate-300 overflow-hidden shadow-inner">
+            <div class="relative w-full aspect-[16/10] sm:aspect-[4/3] bg-white rounded-xl border border-slate-300 overflow-hidden shadow-inner">
               <canvas id="drawCanvas" class="w-full h-full block touch-none-canvas cursor-crosshair"></canvas>
-              <!-- 캔버스 내부 안내 라벨 -->
-              <div class="pointer-events-none absolute top-2 left-2 text-[11px] font-semibold bg-white/90 text-slate-600 px-2 py-0.5 rounded-md border border-slate-200">
+              <div class="pointer-events-none absolute top-2 left-2 bg-white/90 backdrop-blur-sm border border-slate-200 px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-semibold text-slate-600">
                 ← 여기에 도형 그리기
               </div>
-              <div class="pointer-events-none absolute top-2 right-2 text-[11px] font-bold text-rose-600 bg-rose-50/90 px-2 py-0.5 rounded-md border border-rose-200">
+              <div class="pointer-events-none absolute top-2 right-2 bg-rose-50/95 border border-rose-200 px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-bold text-rose-600">
                 회전축 (y)
               </div>
             </div>
 
-            <!-- 작도 보조 버튼 -->
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <label class="flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer select-none">
-                <input id="chkGridSnap" type="checkbox" checked class="w-4 h-4 accent-indigo-600 rounded" />
+            <!-- 그리기 도구 바 -->
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 cursor-pointer select-none">
+                <input id="chkGridSnap" type="checkbox" checked class="w-3.5 h-3.5 rounded text-indigo-600 focus:ring-indigo-500" />
                 <span>격자 스냅</span>
               </label>
 
-              <div class="flex items-center gap-1.5">
-                <button id="btnDrawUndo" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 active:scale-95">
+              <div class="flex items-center gap-1">
+                <button id="btnUndoDraw" type="button" class="px-2 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 active:scale-95 transition-all">
                   되돌리기
                 </button>
-                <button id="btnDrawClose" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 active:scale-95 shadow-xs">
-                  도형 완성
+                <button id="btnClearDraw" type="button" class="px-2 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 active:scale-95 transition-all">
+                  새로 그리기
                 </button>
-                <button id="btnDrawClear" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 active:scale-95">
-                  비우기
+                <button id="btnFinishDraw" type="button" class="px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 active:scale-95 transition-all shadow-sm">
+                  회전체 만들기
                 </button>
               </div>
             </div>
 
-            <p id="drawGuideText" class="text-[11px] text-slate-500 leading-relaxed">
-              💡 격자점을 차례로 클릭하고 첫 점(초록 점)을 다시 누르거나 <strong>[도형 완성]</strong>을 누르면 3D 회전체가 만들어집니다. 회전축에서 띄워 그리면 속이 빈 공간이 생깁니다!
+            <p id="drawHintText" class="text-[11px] text-slate-500 leading-relaxed">
+              회전축 왼쪽에 점을 3개 이상 찍고 <strong>첫 점</strong>을 다시 누르거나 <strong>회전체 만들기</strong>를 누르세요. 축에서 떨어뜨려 그리면 내부에 빈 공간이 생깁니다.
             </p>
           </div>
         </section>
 
-        <!-- [탭 2] 360도 회전 및 내부 빈 공간 관찰 -->
-        <section id="panel-rotate" class="tab-panel hidden space-y-4">
-          <!-- 회전 각도 제어 카드 -->
-          <div class="bg-indigo-50/60 rounded-2xl border border-indigo-100 p-4 space-y-3">
+        <!-- ==================== [탭 2] 회전 과정 및 내부 관찰 ==================== -->
+        <section id="panel-rotate" class="tab-panel hidden space-y-3 sm:space-y-4">
+          <!-- 회전각 조절 카드 -->
+          <div class="bg-slate-50 rounded-2xl border border-slate-200 p-3 sm:p-3.5 space-y-3">
             <div class="flex items-center justify-between">
-              <span class="text-sm font-bold text-slate-800">y축 기준 회전 각도</span>
-              <span id="rotAngleDisplay" class="text-lg font-extrabold text-indigo-700 tabular-nums">360°</span>
+              <h2 class="text-xs sm:text-sm font-bold text-slate-800">y축 기준 회전 각도</h2>
+              <span id="rotAngleLabel" class="text-sm font-extrabold text-indigo-700 tabular-nums">360°</span>
             </div>
 
-            <input id="sliderRotAngle" type="range" min="0" max="360" step="1" value="360" class="w-full" />
+            <input id="rotSlider" type="range" min="0" max="360" step="1" value="360" class="w-full" />
 
-            <!-- 재생/일시정지 및 주요 각도 퀵 버튼 -->
-            <div class="flex items-center gap-2 pt-1">
-              <button id="btnPlayRotate" type="button"
-                class="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-sm active:scale-95 transition-all">
-                <svg id="playIcon" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-                <span id="playBtnText">회전 애니메이션</span>
+            <!-- 빠른 각도 버튼 -->
+            <div class="grid grid-cols-5 gap-1">
+              <button type="button" data-angle="0" class="quick-angle-btn py-1.5 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-slate-700 hover:bg-indigo-50 hover:border-indigo-300 transition-all">0°</button>
+              <button type="button" data-angle="90" class="quick-angle-btn py-1.5 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-slate-700 hover:bg-indigo-50 hover:border-indigo-300 transition-all">90°</button>
+              <button type="button" data-angle="180" class="quick-angle-btn py-1.5 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-slate-700 hover:bg-indigo-50 hover:border-indigo-300 transition-all">180°</button>
+              <button type="button" data-angle="270" class="quick-angle-btn py-1.5 rounded-lg bg-amber-50 border border-amber-300 text-[11px] font-bold text-amber-800 hover:bg-amber-100 transition-all" title="내부 빈 공간을 관찰하기 좋은 270° 절개">270°</button>
+              <button type="button" data-angle="360" class="quick-angle-btn py-1.5 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-slate-700 hover:bg-indigo-50 hover:border-indigo-300 transition-all">360°</button>
+            </div>
+
+            <button id="btnPlayRot" type="button" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm shadow-sm flex items-center justify-center gap-2 active:scale-98 transition-all">
+              <span id="playRotIcon">▶</span>
+              <span id="playRotText">360° 회전 애니메이션 재생</span>
+            </button>
+          </div>
+
+          <!-- 3D 표현 방식 (와이어프레임 보기) -->
+          <div class="bg-slate-50 rounded-2xl border border-slate-200 p-3 sm:p-3.5 space-y-2.5">
+            <h2 class="text-xs sm:text-sm font-bold text-slate-800">3D 보기 방식 (와이어프레임)</h2>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" data-render-mode="solid" class="render-mode-btn py-2 px-2 rounded-xl border text-xs font-bold bg-indigo-50 border-indigo-400 text-indigo-800 transition-all">
+                입체 면
+              </button>
+              <button type="button" data-render-mode="overlay" class="render-mode-btn py-2 px-2 rounded-xl border text-xs font-semibold bg-white border-slate-200 text-slate-700 hover:bg-slate-100 transition-all">
+                면 + 와이어
+              </button>
+              <button type="button" data-render-mode="wireframe" class="render-mode-btn py-2 px-2 rounded-xl border text-xs font-semibold bg-white border-slate-200 text-slate-700 hover:bg-slate-100 transition-all">
+                와이어프레임
               </button>
             </div>
-
-            <div class="grid grid-cols-5 gap-1.5">
-              <button data-angle="0" class="quick-angle-btn py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-indigo-50">0°</button>
-              <button data-angle="90" class="quick-angle-btn py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-indigo-50">90°</button>
-              <button data-angle="180" class="quick-angle-btn py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-indigo-50">180°</button>
-              <button data-angle="270" class="quick-angle-btn py-1.5 rounded-lg text-xs font-semibold bg-amber-50 border border-amber-300 text-amber-800 hover:bg-amber-100" title="속을 들여다보기 좋은 270도 절개">270°</button>
-              <button data-angle="360" class="quick-angle-btn py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-indigo-50">360°</button>
-            </div>
+            <p class="text-[11px] text-slate-500">
+              와이어프레임으로 전환하면 회전 궤적(위선)과 모선 윤곽(경선), 내부 빈 공간을 선명하게 볼 수 있습니다.
+            </p>
           </div>
 
-          <!-- 내부 빈 공간 관찰 도구 -->
-          <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3.5">
-            <h3 class="text-sm font-bold text-slate-800">내부 빈 공간 · 겉면 관찰 설정</h3>
-
-            <!-- 투명도 슬라이더 -->
-            <div class="space-y-1.5">
-              <div class="flex items-center justify-between text-xs font-semibold">
-                <span class="text-slate-600">투명도 (낮출수록 내부가 잘 보임)</span>
-                <span id="opacityDisplay" class="text-indigo-700 tabular-nums">85%</span>
-              </div>
-              <input id="sliderOpacity" type="range" min="15" max="100" step="5" value="85" class="w-full" />
-              <div class="flex justify-between text-[11px] text-slate-400">
-                <span>투명 (내부 관찰)</span>
-                <span>불투명 (입체감)</span>
-              </div>
+          <!-- 투명도 및 내부 공간 관찰 옵션 -->
+          <div class="bg-slate-50 rounded-2xl border border-slate-200 p-3 sm:p-3.5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs sm:text-sm font-bold text-slate-800">투명도 (속 들여다보기)</h2>
+              <span id="opacityLabel" class="text-xs font-bold text-indigo-700 tabular-nums">88%</span>
             </div>
+            <input id="opacitySlider" type="range" min="15" max="100" step="1" value="88" class="w-full" />
 
-            <!-- 체크박스 옵션들 -->
-            <div class="space-y-2 pt-1 border-t border-slate-100">
-              <label class="flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 cursor-pointer">
-                <div>
-                  <div class="text-xs font-bold text-slate-700">원래 평면도형 강조 표시</div>
-                  <div class="text-[11px] text-slate-500">회전을 시작하는 기준 평면도형을 함께 표시합니다</div>
-                </div>
-                <input id="chkShowBaseProfile" type="checkbox" checked class="w-4 h-4 accent-indigo-600 rounded" />
+            <div class="space-y-2 pt-1 border-t border-slate-200/80">
+              <label class="flex items-center justify-between text-xs sm:text-sm font-medium text-slate-700 cursor-pointer">
+                <span>안쪽 면 색상 구분 (빈 공간 강조)</span>
+                <input id="chkInnerColor" type="checkbox" checked class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
               </label>
-
-              <label class="flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 cursor-pointer">
-                <div>
-                  <div class="text-xs font-bold text-slate-700">안쪽 면 다른 색으로 보기</div>
-                  <div class="text-[11px] text-slate-500">속이 빈 공간이나 절개된 내부 벽면을 주황색으로 구분합니다</div>
-                </div>
-                <input id="chkHighlightInterior" type="checkbox" checked class="w-4 h-4 accent-indigo-600 rounded" />
+              <label class="flex items-center justify-between text-xs sm:text-sm font-medium text-slate-700 cursor-pointer">
+                <span>원래 평면도형 강조 표시</span>
+                <input id="chkShowProfile" type="checkbox" checked class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
               </label>
-
-              <!-- 3D 표현 방식 (입체 면 / 면+와이어 / 와이어프레임 전용) -->
-              <div class="p-2 space-y-2">
-                <div>
-                  <div class="text-xs font-bold text-slate-700">3D 보기 방식 (와이어프레임)</div>
-                  <div class="text-[11px] text-slate-500">회전 궤적의 원(위선)과 모선(경선) 뼈대 구조를 확인합니다</div>
-                </div>
-                <div class="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl">
-                  <button type="button" data-render-mode="solid" class="render-mode-btn py-1.5 px-2 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-xs transition-all">
-                    입체 면
-                  </button>
-                  <button type="button" data-render-mode="overlay" class="render-mode-btn py-1.5 px-2 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all">
-                    면+와이어
-                  </button>
-                  <button type="button" data-render-mode="wireframe" class="render-mode-btn py-1.5 px-2 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all">
-                    와이어만
-                  </button>
-                </div>
-              </div>
+              <label class="flex items-center justify-between text-xs sm:text-sm font-medium text-slate-700 cursor-pointer">
+                <span>회전축(y축) 표시</span>
+                <input id="chkShowAxis" type="checkbox" checked class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
+              </label>
             </div>
-          </div>
-
-          <!-- 내부 공간 탐구 팁 -->
-          <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed">
-            <strong>🔍 내부 빈 공간 관찰 팁:</strong> 회전 각도를 <strong>270°</strong>로 맞추거나 <strong>투명도를 40% 이하</strong>로 낮추면, 회전축에서 떨어진 도형이 만드는 가운데 구멍과 내부 빈 공간의 모양을 또렷하게 관찰할 수 있어요.
           </div>
         </section>
 
-        <!-- [탭 3] 단면 자르기 및 2D 단면 미니 뷰어 -->
-        <section id="panel-slice" class="tab-panel hidden space-y-4">
-          <!-- 절단 방식 선택 -->
+        <!-- ==================== [탭 3] 단면 자르기 및 2D 단면 미리보기 ==================== -->
+        <section id="panel-slice" class="tab-panel hidden space-y-3 sm:space-y-4">
+          <!-- 절단 평면 선택 -->
           <div class="space-y-2">
-            <h2 class="text-sm font-bold text-slate-800">단면 자르기 방식 선택</h2>
-            <div class="grid grid-cols-3 gap-2">
-              <button data-slice="none" class="slice-mode-btn py-2.5 px-2 rounded-xl border text-xs font-bold transition-all bg-rose-50 border-rose-400 text-rose-800">
+            <h2 class="text-xs sm:text-sm font-bold text-slate-800">절단 평면 선택</h2>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" data-slice-mode="none" class="slice-mode-btn py-2 px-1.5 rounded-xl border text-xs font-bold bg-indigo-50 border-indigo-400 text-indigo-800 transition-all">
                 자르지 않음
               </button>
-              <button data-slice="horizontal" class="slice-mode-btn py-2.5 px-2 rounded-xl border text-xs font-semibold transition-all bg-white border-slate-200 text-slate-700 hover:bg-slate-50">
-                회전축에<br/>수직인 평면
+              <button type="button" data-slice-mode="horizontal" class="slice-mode-btn py-2 px-1.5 rounded-xl border text-xs font-semibold bg-white border-slate-200 text-slate-700 hover:bg-rose-50 transition-all">
+                축에 수직
               </button>
-              <button data-slice="axial" class="slice-mode-btn py-2.5 px-2 rounded-xl border text-xs font-semibold transition-all bg-white border-slate-200 text-slate-700 hover:bg-slate-50">
-                회전축을<br/>포함한 평면
+              <button type="button" data-slice-mode="axial" class="slice-mode-btn py-2 px-1.5 rounded-xl border text-xs font-semibold bg-white border-slate-200 text-slate-700 hover:bg-rose-50 transition-all">
+                회전축 포함
               </button>
             </div>
           </div>
 
-          <!-- 수직 단면 컨트롤 -->
-          <div id="ctrl-horizontal" class="hidden bg-rose-50/70 rounded-2xl border border-rose-200 p-4 space-y-3">
+          <!-- 수직 단면 높이 조절 -->
+          <div id="sliceHorizontalControls" class="hidden bg-rose-50/70 rounded-2xl border border-rose-200 p-3 space-y-2.5">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-rose-900">절단 평면 높이 (y 위치)</span>
-              <span id="sliceHeightDisplay" class="text-sm font-extrabold text-rose-700 tabular-nums">y = 0.0</span>
+              <span class="text-xs sm:text-sm font-bold text-rose-900">자르는 위치 (높이 y)</span>
+              <span id="sliceHeightLabel" class="text-xs font-extrabold text-rose-700 tabular-nums">y = 0.0</span>
             </div>
-            <input id="sliderSliceHeight" type="range" min="-2.5" max="2.5" step="0.05" value="0" class="w-full rose-slider" />
-
-            <div class="flex items-center justify-between pt-1">
-              <label class="flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
-                <input id="chkShowCutPlane" type="checkbox" checked class="w-4 h-4 accent-rose-600 rounded" />
-                <span>유리 절단판 표시</span>
-              </label>
-              <label class="flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
-                <input id="chkShowGhostHalf" type="checkbox" checked class="w-4 h-4 accent-rose-600 rounded" />
-                <span>잘린 부분 흐리게 보기</span>
-              </label>
-            </div>
+            <input id="sliceHeightSlider" type="range" min="-2.0" max="2.0" step="0.05" value="0" class="w-full rose-slider" />
+            <p class="text-[11px] text-rose-800/80">높이를 위아래로 옮겨 보며 단면의 크기와 원 모양을 관찰해 보세요.</p>
           </div>
 
-          <!-- 축 포함 단면 컨트롤 -->
-          <div id="ctrl-axial" class="hidden bg-rose-50/70 rounded-2xl border border-rose-200 p-4 space-y-3">
+          <!-- 축 포함 단면 각도 조절 -->
+          <div id="sliceAxialControls" class="hidden bg-rose-50/70 rounded-2xl border border-rose-200 p-3 space-y-2.5">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-rose-900">절단 평면 방향 각도</span>
-              <span id="sliceAngleDisplay" class="text-sm font-extrabold text-rose-700 tabular-nums">0°</span>
+              <span class="text-xs sm:text-sm font-bold text-rose-900">자르는 평면 각도</span>
+              <span id="sliceAngleLabel" class="text-xs font-extrabold text-rose-700 tabular-nums">0°</span>
             </div>
-            <input id="sliderSliceAngle" type="range" min="0" max="180" step="1" value="0" class="w-full rose-slider" />
-
-            <div class="flex items-center justify-between pt-1">
-              <label class="flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
-                <input id="chkShowCutPlaneAxial" type="checkbox" checked class="w-4 h-4 accent-rose-600 rounded" />
-                <span>유리 절단판 표시</span>
-              </label>
-              <label class="flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
-                <input id="chkShowGhostHalfAxial" type="checkbox" checked class="w-4 h-4 accent-rose-600 rounded" />
-                <span>잘린 부분 흐리게 보기</span>
-              </label>
-            </div>
+            <input id="sliceAngleSlider" type="range" min="0" max="360" step="5" value="0" class="w-full rose-slider" />
+            <p class="text-[11px] text-rose-800/80">어느 방향에서 회전축을 포함해 잘라도 단면이 모두 합동인지 확인해 보세요.</p>
           </div>
 
-          <!-- 2D 단면 정면 미리보기 (미니 뷰어) -->
-          <div class="bg-slate-50 rounded-2xl border border-slate-200 p-3.5 space-y-2.5">
-            <div class="flex items-center justify-between">
-              <h3 class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
-                <span>잘린 단면 정면 보기 (2D)</span>
-              </h3>
-              <span id="sliceShapeLabel" class="text-[11px] font-semibold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200">선택 대기</span>
-            </div>
+          <!-- 단면 보조 옵션 -->
+          <div class="flex items-center justify-between gap-2 bg-slate-50 rounded-xl border border-slate-200 px-3 py-2">
+            <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer">
+              <input id="chkShowGhost" type="checkbox" checked class="w-3.5 h-3.5 rounded text-rose-600 focus:ring-rose-500" />
+              <span>잘린 부분 흐리게</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer">
+              <input id="chkShowCutPlane" type="checkbox" checked class="w-3.5 h-3.5 rounded text-rose-600 focus:ring-rose-500" />
+              <span>절단 평면 표시</span>
+            </label>
+          </div>
 
-            <div class="w-full aspect-[4/3] bg-white rounded-xl border border-slate-200 overflow-hidden shadow-inner flex items-center justify-center">
+          <!-- 2D 단면 정면 미리보기 -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-3 space-y-2 shadow-sm">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs sm:text-sm font-bold text-slate-800">잘린 단면 정면 보기 (2D)</h3>
+              <span id="slicePreviewBadge" class="text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">대기 중</span>
+            </div>
+            <div class="w-full aspect-[16/10] bg-slate-50 rounded-xl border border-slate-200 overflow-hidden">
               <canvas id="slicePreviewCanvas" class="w-full h-full block"></canvas>
             </div>
+          </div>
 
-            <!-- 수학적 성질 자동 해설 카드 -->
-            <div id="sliceConceptNote" class="p-3 rounded-xl bg-white border border-slate-200 text-xs text-slate-700 leading-relaxed">
-              위에서 <strong>[회전축에 수직인 평면]</strong> 또는 <strong>[회전축을 포함한 평면]</strong>을 선택하면 잘린 단면의 모양과 성질을 이곳에서 정면으로 확인할 수 있습니다.
+          <!-- 중1 수학 핵심 개념 해설 박스 -->
+          <div class="bg-indigo-50/70 rounded-2xl border border-indigo-200 p-3 space-y-1">
+            <div class="flex items-center gap-1.5">
+              <span class="text-sm">💡</span>
+              <h4 id="sliceConceptTitle" class="text-xs sm:text-sm font-bold text-indigo-900">회전체의 단면 성질 탐구</h4>
             </div>
+            <p id="sliceConceptText" class="text-[11px] sm:text-xs text-indigo-900/80 leading-relaxed">
+              위에서 <strong>축에 수직</strong> 또는 <strong>회전축 포함</strong> 버튼을 눌러 단면을 잘라 보세요. 단면이 어떤 도형인지 3D와 2D에서 동시에 확인할 수 있습니다.
+            </p>
           </div>
         </section>
 
       </div>
     </aside>
 
-    <!-- ========== 오른쪽 3D 시뮬레이션 무대 ========== -->
-    <section id="stageSection" class="relative flex-1 min-h-[380px] sm:min-h-[460px] lg:min-h-0 bg-gradient-to-br from-slate-100 via-indigo-50/40 to-sky-50/50 overflow-hidden select-none">
+    <!-- ========== 모바일 전용 상하 화면 비율 전환 바 ========== -->
+    <div id="mobileSplitter" class="md:hidden shrink-0 bg-slate-100 border-y border-slate-200 px-3 py-1 flex items-center justify-between gap-2 z-10">
+      <span class="text-[11px] font-semibold text-slate-500">화면 비율</span>
+      <div class="flex items-center gap-1 bg-white p-0.5 rounded-lg border border-slate-200">
+        <button type="button" data-split="stage" class="mobile-split-btn px-2 py-0.5 rounded-md text-[11px] font-semibold text-slate-600 transition-all">3D 크게</button>
+        <button type="button" data-split="balanced" class="mobile-split-btn px-2 py-0.5 rounded-md text-[11px] font-bold bg-indigo-50 text-indigo-700 transition-all">분할</button>
+        <button type="button" data-split="panel" class="mobile-split-btn px-2 py-0.5 rounded-md text-[11px] font-semibold text-slate-600 transition-all">도구 크게</button>
+      </div>
+    </div>
+
+    <!-- ========== 오른쪽(모바일은 상단) 3D 시뮬레이션 무대 ========== -->
+    <section id="stageSection" class="relative shrink-0 h-[38dvh] min-h-[200px] max-h-[340px] md:flex-1 md:h-full md:min-h-0 md:max-h-none bg-gradient-to-br from-slate-100 via-indigo-50/40 to-sky-50/50 overflow-hidden select-none transition-[height] duration-200">
       <!-- Three.js WebGL 캔버스 컨테이너 -->
       <div id="threeContainer" class="w-full h-full touch-none-canvas cursor-grab active:cursor-grabbing"></div>
 
       <!-- 좌측 상단 현재 도형 & 상태 배지 -->
-      <div class="absolute top-3 left-3 flex flex-wrap items-center gap-1.5 z-10 pointer-events-none">
-        <div class="bg-white/90 backdrop-blur-md px-3 py-1.5 rounded-xl border border-slate-200/80 shadow-xs flex items-center gap-2">
-          <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
-          <span id="stageShapeName" class="text-xs sm:text-sm font-bold text-slate-800">원기둥 (직사각형)</span>
+      <div class="absolute top-2 left-2 sm:top-3 sm:left-3 flex flex-wrap items-center gap-1 sm:gap-1.5 z-10 pointer-events-none max-w-[48%] sm:max-w-none">
+        <div class="bg-white/90 backdrop-blur-md px-2 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-xl border border-slate-200/80 shadow-sm flex items-center gap-1.5 sm:gap-2 min-w-0">
+          <span class="w-2 h-2 rounded-full bg-indigo-500 shrink-0"></span>
+          <span id="stageShapeName" class="text-[11px] sm:text-sm font-bold text-slate-800 truncate">원기둥 (직사각형)</span>
         </div>
-        <div id="stageStatusPill" class="bg-white/90 backdrop-blur-md px-2.5 py-1.5 rounded-xl border border-slate-200/80 shadow-xs text-xs font-semibold text-indigo-700 tabular-nums">
+        <div id="stageStatusPill" class="hidden sm:block bg-white/90 backdrop-blur-md px-2.5 py-1.5 rounded-xl border border-slate-200/80 shadow-sm text-xs font-semibold text-indigo-700 tabular-nums">
           회전 360°
         </div>
       </div>
 
       <!-- 우측 상단 카메라 시점 & 와이어프레임 보기 퀵 버튼 -->
-      <div class="absolute top-3 right-3 flex flex-col items-end sm:flex-row sm:items-center gap-1.5 z-10">
+      <div class="absolute top-2 right-2 sm:top-3 sm:right-3 flex flex-col items-end sm:flex-row sm:items-center gap-1 sm:gap-1.5 z-10">
         <!-- 보기 방식 퀵 전환 (면 / 면+선 / 와이어) -->
-        <div class="flex items-center gap-1 bg-white/90 backdrop-blur-md p-1 rounded-xl border border-slate-200/80 shadow-xs" title="입체 / 와이어프레임 보기 전환">
-          <button type="button" data-render-mode="solid" class="render-mode-btn px-2 py-1.5 rounded-lg text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition-all">면</button>
-          <button type="button" data-render-mode="overlay" class="render-mode-btn px-2 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-all">면+선</button>
-          <button type="button" data-render-mode="wireframe" class="render-mode-btn px-2 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-all flex items-center gap-1">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <div class="flex items-center gap-0.5 sm:gap-1 bg-white/90 backdrop-blur-md p-0.5 sm:p-1 rounded-lg sm:rounded-xl border border-slate-200/80 shadow-sm" title="입체 / 와이어프레임 보기 전환">
+          <button type="button" data-render-mode="solid" class="render-mode-btn px-1.5 py-1 sm:px-2 sm:py-1.5 rounded-md sm:rounded-lg text-[11px] sm:text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition-all">면</button>
+          <button type="button" data-render-mode="overlay" class="render-mode-btn px-1.5 py-1 sm:px-2 sm:py-1.5 rounded-md sm:rounded-lg text-[11px] sm:text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-all">면+선</button>
+          <button type="button" data-render-mode="wireframe" class="render-mode-btn px-1.5 py-1 sm:px-2 sm:py-1.5 rounded-md sm:rounded-lg text-[11px] sm:text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-all flex items-center gap-1">
+            <svg class="hidden sm:block w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <ellipse cx="12" cy="6" rx="7" ry="2.5"></ellipse>
               <ellipse cx="12" cy="18" rx="7" ry="2.5"></ellipse>
               <path d="M5 6v12M19 6v12M12 3.5v17"></path>
@@ -461,50 +447,50 @@
         </div>
 
         <!-- 카메라 시점 퀵 버튼 -->
-        <div class="flex items-center gap-1 bg-white/90 backdrop-blur-md p-1 rounded-xl border border-slate-200/80 shadow-xs">
-          <button data-cam="iso" class="cam-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition-all">입체</button>
-          <button data-cam="front" class="cam-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-all">정면</button>
-          <button data-cam="top" class="cam-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-all">위</button>
+        <div class="flex items-center gap-0.5 sm:gap-1 bg-white/90 backdrop-blur-md p-0.5 sm:p-1 rounded-lg sm:rounded-xl border border-slate-200/80 shadow-sm">
+          <button type="button" data-cam="iso" class="cam-preset-btn px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-md sm:rounded-lg text-[11px] sm:text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition-all">입체</button>
+          <button type="button" data-cam="front" class="cam-preset-btn px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-md sm:rounded-lg text-[11px] sm:text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-all">정면</button>
+          <button type="button" data-cam="top" class="cam-preset-btn px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-md sm:rounded-lg text-[11px] sm:text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-all">위</button>
         </div>
       </div>
 
       <!-- 하단 빠른 회전 조작 바 (어느 탭에 있든 즉시 회전 체험 가능) -->
-      <div class="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-3 pointer-events-none z-10">
-        <div class="hidden sm:flex items-center gap-1.5 bg-white/85 backdrop-blur-sm px-3 py-1.5 rounded-xl border border-slate-200/80 text-[11px] font-medium text-slate-600 shadow-xs">
+      <div class="absolute bottom-2 left-2 right-2 sm:bottom-3 sm:left-3 sm:right-3 flex items-center justify-between gap-2 sm:gap-3 pointer-events-none z-10">
+        <div class="hidden sm:flex items-center gap-1.5 bg-white/85 backdrop-blur-sm px-3 py-1.5 rounded-xl border border-slate-200/80 text-[11px] font-medium text-slate-600 shadow-sm">
           <span>🖱️ 드래그: 자유 회전</span>
           <span class="text-slate-300">|</span>
           <span>휠·핀치: 확대/축소</span>
         </div>
 
-        <div class="pointer-events-auto ml-auto flex items-center gap-2 bg-white/95 backdrop-blur-md px-3 py-2 rounded-2xl border border-slate-200 shadow-md">
+        <div class="pointer-events-auto ml-auto flex items-center gap-1.5 sm:gap-2 bg-white/95 backdrop-blur-md px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl sm:rounded-2xl border border-slate-200 shadow-md">
           <button id="btnMiniPlay" type="button" title="회전 재생/정지"
-            class="w-8 h-8 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center active:scale-95 transition-all shrink-0">
-            <svg id="miniPlayIcon" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center active:scale-95 transition-all shrink-0">
+            <svg id="miniPlayIcon" class="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
           </button>
-          <input id="miniRotSlider" type="range" min="0" max="360" step="1" value="360" class="w-28 sm:w-36" />
-          <span id="miniRotLabel" class="text-xs font-bold text-indigo-700 w-9 text-right tabular-nums">360°</span>
+          <input id="miniRotSlider" type="range" min="0" max="360" step="1" value="360" class="w-24 sm:w-36" />
+          <span id="miniRotLabel" class="text-[11px] sm:text-xs font-bold text-indigo-700 w-8 sm:w-9 text-right tabular-nums">360°</span>
         </div>
       </div>
 
       <!-- POE 예상하기 모드 가림막 오버레이 -->
-      <div id="poeOverlay" class="hidden absolute inset-0 z-20 bg-slate-900/75 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center text-white">
-        <div class="max-w-sm bg-white/10 border border-white/20 rounded-3xl p-6 space-y-4 shadow-2xl">
-          <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-400/20 border border-amber-300/40 flex items-center justify-center text-3xl">
+      <div id="poeOverlay" class="hidden absolute inset-0 z-20 bg-slate-900/75 backdrop-blur-md flex flex-col items-center justify-center p-3 sm:p-6 text-center text-white">
+        <div class="max-w-sm bg-white/10 border border-white/20 rounded-2xl sm:rounded-3xl p-4 sm:p-6 space-y-2.5 sm:space-y-4 shadow-2xl">
+          <div class="w-10 h-10 sm:w-14 sm:h-14 mx-auto rounded-xl sm:rounded-2xl bg-amber-400/20 border border-amber-300/40 flex items-center justify-center text-2xl sm:text-3xl">
             🤔
           </div>
-          <h3 class="text-lg sm:text-xl font-bold tracking-tight">어떤 회전체가 만들어질까요?</h3>
-          <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">
-            왼쪽 2D 평면도형을 회전축 주위로 1회전시켰을 때의 <strong>입체 모양, 내부 빈 공간, 그리고 단면</strong>을 먼저 상상하고 친구들과 이야기해 보세요!
+          <h3 class="text-sm sm:text-xl font-bold tracking-tight">어떤 회전체가 만들어질까요?</h3>
+          <p class="text-[11px] sm:text-sm text-slate-200 leading-relaxed">
+            평면도형을 회전축 주위로 1회전시켰을 때의 <strong>입체 모양, 내부 빈 공간, 그리고 단면</strong>을 먼저 상상해 보세요!
           </p>
           <button id="btnPoeReveal" type="button"
-            class="w-full py-3 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold text-sm shadow-lg active:scale-95 transition-all">
+            class="w-full py-2 sm:py-3 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold text-xs sm:text-sm shadow-lg active:scale-95 transition-all">
             ✨ 3D 결과 확인하기
           </button>
         </div>
       </div>
 
       <!-- 인라인 토스트 알림 (alert 대체) -->
-      <div id="toastBox" class="pointer-events-none opacity-0 translate-y-2 transition-all duration-300 absolute top-16 left-1/2 -translate-x-1/2 z-30 bg-slate-900/90 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-xl shadow-lg">
+      <div id="toastBox" class="pointer-events-none opacity-0 translate-y-2 transition-all duration-300 absolute top-12 sm:top-16 left-1/2 -translate-x-1/2 z-30 bg-slate-900/90 text-white text-xs sm:text-sm font-semibold px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-xl shadow-lg whitespace-nowrap max-w-[90%] truncate">
         알림 메시지
       </div>
     </section>
@@ -514,254 +500,77 @@
     (function () {
       'use strict';
 
-      /* =====================================================================
-       * 1. 앱 전역 상태(State) 및 상수 정의
-       * ===================================================================== */
-      const MAX_RADIUS = 3.0; // 2D/3D 수학 좌표계 최대 반지름 (r ∈ [0, 3])
-      const MAX_Y = 3.0;      // y 좌표 범위 (y ∈ [-3, 3])
-
+      // =========================================================================
+      // 1. 전역 애플리케이션 상태 관리
+      // =========================================================================
       const state = {
-        activeTab: 'shape',
-        currentPresetKey: 'cylinder',
-        currentShapeName: '원기둥 (직사각형)',
-
-        // 현재 확정된 닫힌 2D 평면도형 좌표 배열 [{r, y}, ...] (r >= 0, CCW 정규화)
-        profilePoints: [],
-
-        // 2D 직접 그리기 상태
-        drawMode: 'polygon', // 'polygon' | 'freehand'
-        gridSnap: true,
-        draftPoints: [],     // 그리는 중인 임시 꼭짓점
+        activeTab: 'shape',         // 'shape' | 'rotate' | 'slice'
+        presetKey: 'cylinder',      // 현재 프리셋 또는 'custom'
+        shapeLabel: '원기둥 (직사각형)',
+        profile: [],                // 완성된 2D 닫힌 다각형 [{ r, y }, ...] (CCW 정렬, r >= 0)
+        draftPoints: [],            // 사용자가 현재 그리고 있는 미완성 점 목록 [{ r, y }, ...]
         isFreehandDrawing: false,
-        hoverPoint: null,
-
-        // 3D 회전 & 내부 관찰 상태
-        rotAngle: 360,       // 0 ~ 360 (도)
+        drawMode: 'polygon',        // 'polygon' | 'freehand'
+        gridSnap: true,
+        rotAngle: 360,              // 0 ~ 360 (도)
         isPlaying: false,
-        opacity: 0.85,
-        showBaseProfile: true,
-        highlightInterior: true,
-        renderMode: 'solid', // 'solid' | 'overlay' | 'wireframe'
-
-        // 단면 자르기 상태
-        sliceMode: 'none',   // 'none' | 'horizontal' | 'axial'
-        sliceHeight: 0.0,    // 수직 단면 y 좌표
-        sliceAngle: 0,       // 축 포함 단면 각도 (0 ~ 180도)
+        renderMode: 'solid',        // 'solid' | 'overlay' | 'wireframe'
+        opacity: 0.88,              // 0.15 ~ 1.0
+        distinctInnerColor: true,
+        showProfile: true,
+        showAxis: true,
+        sliceMode: 'none',          // 'none' | 'horizontal' | 'axial'
+        sliceHeight: 0,             // 수직 단면 높이 y
+        sliceAngle: 0,              // 축 포함 단면 각도 (0 ~ 360)
+        showGhost: true,
         showCutPlane: true,
-        showGhostHalf: true,
-
-        // POE 수업 모드
         poeHidden: false,
+        hoverDrawPt: null           // 2D 캔버스 마우스/터치 호버 좌표
       };
 
-      /* 기본 중1 교과 도형 프리셋 정의 (r >= 0, y ∈ [-2.5, 2.5]) */
-      const PRESETS = {
-        cylinder: {
-          name: '원기둥 (직사각형)',
-          build: () => [
-            { r: 0, y: -1.8 },
-            { r: 1.4, y: -1.8 },
-            { r: 1.4, y: 1.8 },
-            { r: 0, y: 1.8 }
-          ]
-        },
-        cone: {
-          name: '원뿔 (직각삼각형)',
-          build: () => [
-            { r: 0, y: -1.8 },
-            { r: 1.7, y: -1.8 },
-            { r: 0, y: 1.8 }
-          ]
-        },
-        frustum: {
-          name: '원뿔대 (사다리꼴)',
-          build: () => [
-            { r: 0, y: -1.7 },
-            { r: 1.8, y: -1.7 },
-            { r: 0.9, y: 1.7 },
-            { r: 0, y: 1.7 }
-          ]
-        },
-        sphere: {
-          name: '구 (반원)',
-          build: () => {
-            const pts = [];
-            const R = 1.8;
-            const steps = 28;
-            for (let i = 0; i <= steps; i++) {
-              const theta = -Math.PI / 2 + (Math.PI * i) / steps;
-              pts.push({
-                r: Math.max(0, R * Math.cos(theta)),
-                y: R * Math.sin(theta)
-              });
-            }
-            return pts;
-          }
-        },
-        hollowCylinder: {
-          name: '속이 빈 원기둥',
-          build: () => [
-            { r: 0.9, y: -1.8 },
-            { r: 1.8, y: -1.8 },
-            { r: 1.8, y: 1.8 },
-            { r: 0.9, y: 1.8 }
-          ]
-        },
-        torus: {
-          name: '도넛형 (원환체)',
-          build: () => {
-            const pts = [];
-            const centerR = 1.65;
-            const tubeR = 0.7;
-            const steps = 28;
-            for (let i = 0; i < steps; i++) {
-              const theta = (Math.PI * 2 * i) / steps;
-              pts.push({
-                r: centerR + tubeR * Math.cos(theta),
-                y: tubeR * Math.sin(theta)
-              });
-            }
-            return pts;
-          }
-        }
+      // Three.js 핵심 객체
+      let scene, camera, renderer;
+      let solidGroup, ghostGroup, wireframeGroup, ghostWireframeGroup, profileGroup, capGroup, cutPlaneGroup, axisGroup;
+
+      // 커스텀 오빗 카메라 상태 (구면 좌표계)
+      const camState = {
+        theta: 0.55,          // 수평 회전각 (라디안)
+        phi: 1.15,            // 수직 극각 (0.08 ~ PI - 0.08)
+        radius: 7.4,          // 원점까지 거리
+        targetTheta: 0.55,
+        targetPhi: 1.15,
+        targetRadius: 7.4,
+        isDragging: false,
+        prevX: 0,
+        prevY: 0,
+        pinchStartDist: 0,
+        pinchStartRadius: 7.4
       };
 
-      /* =====================================================================
-       * 2. 기하/수학 유틸리티 함수
-       * ===================================================================== */
+      // 2D 캔버스 참조
+      let drawCanvas, drawCtx;
+      let sliceCanvas, sliceCtx;
 
-      /**
-       * 중복 점 제거 및 반시계 방향(CCW) 정규화
-       * Three.js LatheGeometry에서 CCW 폐곡선은 항상 바깥쪽 법선을 생성합니다.
-       */
-      function normalizePolygon(rawPoints) {
-        if (!rawPoints || rawPoints.length < 3) return [];
+      // 2D 작도 좌표계 설정 (수학 단위: r in [0, 3.0], y in [-2.3, 2.3])
+      const DRAW_WORLD = {
+        maxR: 2.8,
+        minY: -2.2,
+        maxY: 2.2,
+        snapStep: 0.25
+      };
 
-        // 1) 연속 중복점 제거 및 좌표 범위 보정
-        const cleaned = [];
-        for (let i = 0; i < rawPoints.length; i++) {
-          const p = {
-            r: Math.max(0, Math.min(MAX_RADIUS, rawPoints[i].r)),
-            y: Math.max(-MAX_Y, Math.min(MAX_Y, rawPoints[i].y))
-          };
-          if (cleaned.length === 0) {
-            cleaned.push(p);
-          } else {
-            const prev = cleaned[cleaned.length - 1];
-            if (Math.hypot(p.r - prev.r, p.y - prev.y) > 0.025) {
-              cleaned.push(p);
-            }
-          }
-        }
-        // 마지막 점이 첫 점과 거의 같으면 제거
-        if (cleaned.length > 2) {
-          const first = cleaned[0];
-          const last = cleaned[cleaned.length - 1];
-          if (Math.hypot(first.r - last.r, first.y - last.y) < 0.025) {
-            cleaned.pop();
-          }
-        }
-        if (cleaned.length < 3) return [];
-
-        // 2) 부호 있는 넓이(Signed Area) 계산
-        let area2 = 0;
-        for (let i = 0; i < cleaned.length; i++) {
-          const a = cleaned[i];
-          const b = cleaned[(i + 1) % cleaned.length];
-          area2 += (a.r * b.y - b.r * a.y);
-        }
-
-        // 넓이가 음수(시계방향)이면 반전하여 반시계방향(CCW)으로 통일
-        if (area2 < 0) {
-          cleaned.reverse();
-        }
-        return cleaned;
-      }
-
-      /**
-       * 도형이 회전축에서 떨어져 내부 빈 공간이 생기는지 판별
-       */
-      function getProfileStats(points) {
-        if (!points.length) {
-          return { minR: 0, maxR: 1, minY: -2, maxY: 2, hasHollowSpace: false };
-        }
-        let minR = Infinity, maxR = -Infinity, minY = Infinity, maxY = -Infinity;
-        for (const p of points) {
-          if (p.r < minR) minR = p.r;
-          if (p.r > maxR) maxR = p.r;
-          if (p.y < minY) minY = p.y;
-          if (p.y > maxY) maxY = p.y;
-        }
-        // 회전축(r=0)과 완전히 떨어져 있거나, 높이에 따라 안쪽 구멍(r_in > 0.08)이 있는 경우 체크
-        let hasHollowSpace = minR > 0.08;
-        if (!hasHollowSpace) {
-          // 내부 오목/중공 구조 검사 (10개 높이 샘플링)
-          for (let k = 1; k < 10; k++) {
-            const ySample = minY + ((maxY - minY) * k) / 10;
-            const intervals = computeHorizontalIntervals(points, ySample);
-            if (intervals.length > 1 || (intervals.length === 1 && intervals[0][0] > 0.08)) {
-              hasHollowSpace = true;
-              break;
-            }
-          }
-        }
-        return { minR, maxR, minY, maxY, hasHollowSpace };
-      }
-
-      /**
-       * 수평선 y = yCut 과 닫힌 2D 다각형의 교차 반지름 구간 [[rIn, rOut], ...] 계산
-       * 수직 단면(원 또는 동심원/고리)을 수학적으로 정확하게 생성하기 위한 핵심 알고리즘
-       */
-      function computeHorizontalIntervals(points, yCut) {
-        if (!points || points.length < 3) return [];
-        const yTest = yCut + 0.00017; // 꼭짓점 정확 일치로 인한 중복 카운트 방지
-        const hits = [];
-
-        for (let i = 0; i < points.length; i++) {
-          const a = points[i];
-          const b = points[(i + 1) % points.length];
-          if ((a.y <= yTest && b.y > yTest) || (b.y <= yTest && a.y > yTest)) {
-            const t = (yTest - a.y) / (b.y - a.y);
-            const rHit = a.r + t * (b.r - a.r);
-            hits.push(Math.max(0, rHit));
-          }
-        }
-        hits.sort((u, v) => u - v);
-
-        const intervals = [];
-        for (let i = 0; i + 1 < hits.length; i += 2) {
-          const rIn = hits[i];
-          const rOut = hits[i + 1];
-          if (rOut - rIn > 0.01) {
-            intervals.push([rIn, rOut]);
-          }
-        }
-        return intervals;
-      }
-
-      /**
-       * 자유곡선 점 단순화 (거리 기반 필터링)
-       */
-      function simplifyFreehand(pts, minDist = 0.14) {
-        if (pts.length <= 3) return pts;
-        const result = [pts[0]];
-        for (let i = 1; i < pts.length; i++) {
-          const last = result[result.length - 1];
-          if (Math.hypot(pts[i].r - last.r, pts[i].y - last.y) >= minDist) {
-            result.push(pts[i]);
-          }
-        }
-        return result;
-      }
-
-      /* =====================================================================
-       * 3. 토스트 알림 (alert 대신 사용)
-       * ===================================================================== */
       let toastTimer = null;
-      function showToast(message) {
+      let lastFrameTime = 0;
+
+      // =========================================================================
+      // 2. 유틸리티 및 수학 기하 함수
+      // =========================================================================
+
+      /** 인라인 토스트 메시지 표시 (alert 대체) */
+      function showToast(msg) {
         const box = document.getElementById('toastBox');
         if (!box) return;
-        box.textContent = message;
+        box.textContent = msg;
         box.classList.remove('opacity-0', 'translate-y-2');
         box.classList.add('opacity-100', 'translate-y-0');
         clearTimeout(toastTimer);
@@ -771,1107 +580,1256 @@
         }, 2400);
       }
 
-      /* =====================================================================
-       * 4. Three.js 3D 씬 구축 및 자체 카메라 오빗 컨트롤러
-       * ===================================================================== */
-      let scene, camera, renderer;
-      let solidGroup; // 회전체를 구성하는 모든 메쉬를 담는 그룹
+      /** 다각형 부호 있는 면적 계산 (r, y 평면에서 CCW이면 양수) */
+      function computeSignedArea(pts) {
+        let area = 0;
+        const n = pts.length;
+        for (let i = 0; i < n; i++) {
+          const p1 = pts[i];
+          const p2 = pts[(i + 1) % n];
+          area += (p1.r * p2.y - p2.r * p1.y);
+        }
+        return area * 0.5;
+      }
 
-      // 부드러운 구면 좌표계 카메라 컨트롤 상태
-      const camCtrl = {
-        theta: 0.52,          // 수평 방위각 (라디안)
-        phi: 1.18,            // 수직 극각 (라디안, 0=위, PI/2=수평)
-        radius: 9.2,          // 원점까지 거리
-        targetTheta: 0.52,
-        targetPhi: 1.18,
-        targetRadius: 9.2,
-        isDragging: false,
-        lastX: 0,
-        lastY: 0,
-        pinchDist: 0
+      /** 다각형 정제: 중복 점 제거, r >= 0 보정, CCW(반시계) 방향 통일 */
+      function normalizeProfile(rawPoints) {
+        if (!rawPoints || rawPoints.length < 3) return [];
+        const cleaned = [];
+        for (let i = 0; i < rawPoints.length; i++) {
+          const r = Math.max(0, Math.min(DRAW_WORLD.maxR, rawPoints[i].r));
+          const y = Math.max(DRAW_WORLD.minY, Math.min(DRAW_WORLD.maxY, rawPoints[i].y));
+          if (cleaned.length > 0) {
+            const prev = cleaned[cleaned.length - 1];
+            if (Math.hypot(r - prev.r, y - prev.y) < 0.015) continue;
+          }
+          cleaned.push({ r, y });
+        }
+        if (cleaned.length >= 2) {
+          const first = cleaned[0];
+          const last = cleaned[cleaned.length - 1];
+          if (Math.hypot(first.r - last.r, first.y - last.y) < 0.015) {
+            cleaned.pop();
+          }
+        }
+        if (cleaned.length < 3) return [];
+
+        // 반시계(CCW) 방향으로 통일해야 Three.js LatheGeometry 바깥쪽 법선이 정확히 외부를 향함
+        if (computeSignedArea(cleaned) < 0) {
+          cleaned.reverse();
+        }
+        return cleaned;
+      }
+
+      /** 프로필의 최소/최대 y 및 최소 r(내부 빈 공간 여부) 반환 */
+      function getProfileBounds(pts) {
+        let minR = Infinity, maxR = 0, minY = Infinity, maxY = -Infinity;
+        for (const p of pts) {
+          if (p.r < minR) minR = p.r;
+          if (p.r > maxR) maxR = p.r;
+          if (p.y < minY) minY = p.y;
+          if (p.y > maxY) maxY = p.y;
+        }
+        return { minR, maxR, minY, maxY };
+      }
+
+      /**
+       * 수평선 y = h 와 닫힌 다각형의 교차 반지름 구간 [[rIn, rOut], ...] 계산
+       * 속이 찬 원판, 속이 빈 동심원(고리), 복잡한 사용자 작도 다각형까지 정확히 지원
+       */
+      function computeHorizontalIntervals(pts, h) {
+        if (!pts || pts.length < 3) return [];
+
+        const sampleAt = (yVal) => {
+          const intersections = [];
+          const n = pts.length;
+          for (let i = 0; i < n; i++) {
+            const p1 = pts[i];
+            const p2 = pts[(i + 1) % n];
+            // 반열린 구간 판정으로 꼭짓점 중복 교차 방지
+            if ((p1.y <= yVal && p2.y > yVal) || (p2.y <= yVal && p1.y > yVal)) {
+              const t = (yVal - p1.y) / (p2.y - p1.y);
+              const r = p1.r + t * (p2.r - p1.r);
+              intersections.push(Math.max(0, r));
+            }
+          }
+          intersections.sort((a, b) => a - b);
+          const intervals = [];
+          for (let i = 0; i + 1 < intersections.length; i += 2) {
+            const rIn = intersections[i];
+            const rOut = intersections[i + 1];
+            if (rOut - rIn > 0.005) {
+              intervals.push([rIn, rOut]);
+            }
+          }
+          return intervals;
+        };
+
+        let result = sampleAt(h);
+        // 정확히 수평 변(윗면·아랫면)에 걸쳤을 때 안쪽으로 미세 보정
+        if (result.length === 0) {
+          result = sampleAt(h - 0.002);
+          if (result.length === 0) result = sampleAt(h + 0.002);
+        }
+        return result;
+      }
+
+      // =========================================================================
+      // 3. 기본 도형 프리셋 정의 (중1 수학 교육과정 반영)
+      // =========================================================================
+      const PRESETS = {
+        cylinder: {
+          label: '원기둥 (직사각형)',
+          build: () => [
+            { r: 0, y: -1.5 },
+            { r: 1.35, y: -1.5 },
+            { r: 1.35, y: 1.5 },
+            { r: 0, y: 1.5 }
+          ]
+        },
+        cone: {
+          label: '원뿔 (직각삼각형)',
+          build: () => [
+            { r: 0, y: -1.6 },
+            { r: 1.55, y: -1.6 },
+            { r: 0, y: 1.7 }
+          ]
+        },
+        frustum: {
+          label: '원뿔대 (사다리꼴)',
+          build: () => [
+            { r: 0, y: -1.45 },
+            { r: 1.65, y: -1.45 },
+            { r: 0.85, y: 1.45 },
+            { r: 0, y: 1.45 }
+          ]
+        },
+        sphere: {
+          label: '구 (반원)',
+          build: () => {
+            const pts = [];
+            const R = 1.6;
+            const segs = 32;
+            for (let i = 0; i <= segs; i++) {
+              const ang = -Math.PI / 2 + (Math.PI * i) / segs;
+              pts.push({
+                r: Math.max(0, R * Math.cos(ang)),
+                y: R * Math.sin(ang)
+              });
+            }
+            return pts;
+          }
+        },
+        hollowCylinder: {
+          label: '속 빈 원기둥 (축과 떨어짐)',
+          build: () => [
+            { r: 0.75, y: -1.45 },
+            { r: 1.55, y: -1.45 },
+            { r: 1.55, y: 1.45 },
+            { r: 0.75, y: 1.45 }
+          ]
+        },
+        torus: {
+          label: '도넛 · 원환 (떨어진 원)',
+          build: () => {
+            const pts = [];
+            const centerR = 1.35;
+            const tubeR = 0.55;
+            const segs = 28;
+            for (let i = 0; i < segs; i++) {
+              const ang = (Math.PI * 2 * i) / segs;
+              pts.push({
+                r: centerR + tubeR * Math.cos(ang),
+                y: tubeR * Math.sin(ang)
+              });
+            }
+            return pts;
+          }
+        }
       };
 
+      // =========================================================================
+      // 4. Three.js 3D 씬 초기화 및 카메라 제어
+      // =========================================================================
       function initThreeJS() {
         const container = document.getElementById('threeContainer');
-        const width = container.clientWidth || 600;
-        const height = container.clientHeight || 450;
+        if (!container) return;
 
         scene = new THREE.Scene();
 
-        camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
-        updateCameraPosition(true);
+        const width = container.clientWidth || 600;
+        const height = container.clientHeight || 400;
+        camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 100);
+        updateCameraPositionImmediate();
 
         renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         renderer.setSize(width, height);
-        renderer.localClippingEnabled = true; // 단면 클리핑 활성화
-        renderer.sortObjects = true;
+        renderer.localClippingEnabled = true;
+        container.innerHTML = '';
         container.appendChild(renderer.domElement);
 
-        // 입체감을 살리는 3점 조명 구성
-        const ambientLight = new THREE.AmbientLight(0xffffff, 0.68);
+        // 입체감이 뚜렷한 3점 조명 구성
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
         scene.add(ambientLight);
 
-        const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.78);
-        dirLight1.position.set(6, 10, 8);
+        const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.85);
+        dirLight1.position.set(5, 8, 7);
         scene.add(dirLight1);
 
-        const dirLight2 = new THREE.DirectionalLight(0xc7d2fe, 0.45);
-        dirLight2.position.set(-7, -4, -6);
+        const dirLight2 = new THREE.DirectionalLight(0xe0f2fe, 0.45);
+        dirLight2.position.set(-6, -3, -5);
         scene.add(dirLight2);
 
-        // 바닥 격자 원판 (공간감 제공)
-        const gridHelper = new THREE.GridHelper(9, 18, 0xcbd5e1, 0xe2e8f0);
-        gridHelper.position.y = -3.05;
-        gridHelper.material.opacity = 0.65;
-        gridHelper.material.transparent = true;
+        // 바닥 그리드
+        const gridHelper = new THREE.GridHelper(10, 20, 0xcbd5e1, 0xe2e8f0);
+        gridHelper.position.y = -2.25;
         scene.add(gridHelper);
 
-        // 회전축 (y축) 시각적 막대 + 상단 화살표
-        buildRotationAxisMesh();
-
-        // 회전체 전용 컨테이너 그룹
+        // 씬 레이어 그룹 초기화
         solidGroup = new THREE.Group();
-        scene.add(solidGroup);
+        ghostGroup = new THREE.Group();
+        wireframeGroup = new THREE.Group();
+        ghostWireframeGroup = new THREE.Group();
+        profileGroup = new THREE.Group();
+        capGroup = new THREE.Group();
+        cutPlaneGroup = new THREE.Group();
+        axisGroup = new THREE.Group();
 
-        // 마우스 및 터치 오빗 이벤트 등록
-        setupCameraEvents(renderer.domElement);
+        scene.add(solidGroup, ghostGroup, wireframeGroup, ghostWireframeGroup, profileGroup, capGroup, cutPlaneGroup, axisGroup);
+
+        buildRotationAxis();
+        bindThreeCameraEvents(container);
       }
 
-      function buildRotationAxisMesh() {
-        const axisGroup = new THREE.Group();
+      /** 회전축(y축) 및 상단 회전 방향 화살표 생성 */
+      function buildRotationAxis() {
+        clearGroup(axisGroup);
 
-        // 중심 막대
-        const rodGeo = new THREE.CylinderGeometry(0.032, 0.032, 7.0, 12);
-        const rodMat = new THREE.MeshStandardMaterial({
-          color: 0xe11d48,
-          roughness: 0.3,
-          metalness: 0.1
-        });
-        const rod = new THREE.Mesh(rodGeo, rodMat);
-        axisGroup.add(rod);
+        // 빨간 중심축 막대
+        const axisGeo = new THREE.CylinderGeometry(0.032, 0.032, 5.2, 16);
+        const axisMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.35 });
+        const axisMesh = new THREE.Mesh(axisGeo, axisMat);
+        axisGroup.add(axisMesh);
 
-        // 위쪽 화살표 콘
-        const coneGeo = new THREE.ConeGeometry(0.11, 0.32, 16);
-        const topCone = new THREE.Mesh(coneGeo, rodMat);
-        topCone.position.y = 3.55;
-        axisGroup.add(topCone);
+        // 위아래 끝 구슬 장식
+        const tipGeo = new THREE.SphereGeometry(0.065, 16, 16);
+        const topTip = new THREE.Mesh(tipGeo, axisMat);
+        topTip.position.y = 2.6;
+        const botTip = new THREE.Mesh(tipGeo, axisMat);
+        botTip.position.y = -2.6;
+        axisGroup.add(topTip, botTip);
 
-        // 아래쪽 마감 구
-        const capGeo = new THREE.SphereGeometry(0.07, 12, 12);
-        const botCap = new THREE.Mesh(capGeo, rodMat);
-        botCap.position.y = -3.5;
-        axisGroup.add(botCap);
-
-        // 회전 방향을 암시하는 상단 작은 원형 화살표 링
-        const ringGeo = new THREE.TorusGeometry(0.32, 0.018, 8, 32, Math.PI * 1.55);
-        const ringMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
-        const ring = new THREE.Mesh(ringGeo, ringMat);
-        ring.rotation.x = Math.PI / 2;
-        ring.position.y = 3.05;
-        axisGroup.add(ring);
-
-        scene.add(axisGroup);
-      }
-
-      function updateCameraPosition(immediate = false) {
-        if (immediate) {
-          camCtrl.theta = camCtrl.targetTheta;
-          camCtrl.phi = camCtrl.targetPhi;
-          camCtrl.radius = camCtrl.targetRadius;
-        } else {
-          camCtrl.theta += (camCtrl.targetTheta - camCtrl.theta) * 0.16;
-          camCtrl.phi += (camCtrl.targetPhi - camCtrl.phi) * 0.16;
-          camCtrl.radius += (camCtrl.targetRadius - camCtrl.radius) * 0.16;
+        // 회전 방향을 직관적으로 보여주는 상단 원형 화살표
+        const arcPoints = [];
+        const arcR = 0.34;
+        for (let i = 0; i <= 28; i++) {
+          const a = -Math.PI * 0.25 + (Math.PI * 1.5 * i) / 28;
+          arcPoints.push(new THREE.Vector3(Math.cos(a) * arcR, 2.28, Math.sin(a) * arcR));
         }
+        const arcCurve = new THREE.CatmullRomCurve3(arcPoints);
+        const arcGeo = new THREE.TubeGeometry(arcCurve, 28, 0.022, 8, false);
+        const arcMesh = new THREE.Mesh(arcGeo, axisMat);
+        axisGroup.add(arcMesh);
 
-        const sinPhi = Math.sin(camCtrl.phi);
-        camera.position.x = camCtrl.radius * sinPhi * Math.sin(camCtrl.theta);
-        camera.position.y = camCtrl.radius * Math.cos(camCtrl.phi);
-        camera.position.z = camCtrl.radius * sinPhi * Math.cos(camCtrl.theta);
-        camera.lookAt(0, 0, 0);
+        // 화살촉
+        const coneGeo = new THREE.ConeGeometry(0.065, 0.16, 12);
+        const coneMesh = new THREE.Mesh(coneGeo, axisMat);
+        const lastPt = arcPoints[arcPoints.length - 1];
+        const prevPt = arcPoints[arcPoints.length - 2];
+        coneMesh.position.copy(lastPt);
+        const tangent = new THREE.Vector3().subVectors(lastPt, prevPt).normalize();
+        coneMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
+        axisGroup.add(coneMesh);
       }
 
-      function setupCameraEvents(dom) {
-        // 마우스 드래그 회전
-        dom.addEventListener('mousedown', (e) => {
-          camCtrl.isDragging = true;
-          camCtrl.lastX = e.clientX;
-          camCtrl.lastY = e.clientY;
+      /** 마우스/터치 드래그 회전 및 휠·핀치 줌 이벤트 연결 */
+      function bindThreeCameraEvents(container) {
+        // 마우스 조작
+        container.addEventListener('mousedown', (e) => {
+          camState.isDragging = true;
+          camState.prevX = e.clientX;
+          camState.prevY = e.clientY;
         });
 
         window.addEventListener('mousemove', (e) => {
-          if (!camCtrl.isDragging) return;
-          const dx = e.clientX - camCtrl.lastX;
-          const dy = e.clientY - camCtrl.lastY;
-          camCtrl.lastX = e.clientX;
-          camCtrl.lastY = e.clientY;
-
-          camCtrl.targetTheta -= dx * 0.008;
-          camCtrl.targetPhi = Math.max(0.08, Math.min(Math.PI - 0.08, camCtrl.targetPhi - dy * 0.008));
+          if (!camState.isDragging) return;
+          const dx = e.clientX - camState.prevX;
+          const dy = e.clientY - camState.prevY;
+          camState.prevX = e.clientX;
+          camState.prevY = e.clientY;
+          camState.targetTheta -= dx * 0.0085;
+          camState.targetPhi = Math.max(0.08, Math.min(Math.PI - 0.08, camState.targetPhi - dy * 0.0085));
         });
 
         window.addEventListener('mouseup', () => {
-          camCtrl.isDragging = false;
+          camState.isDragging = false;
         });
 
-        // 마우스 휠 확대/축소
-        dom.addEventListener('wheel', (e) => {
+        container.addEventListener('wheel', (e) => {
           e.preventDefault();
-          camCtrl.targetRadius = Math.max(4.5, Math.min(18, camCtrl.targetRadius + e.deltaY * 0.008));
+          camState.targetRadius = Math.max(3.6, Math.min(15, camState.targetRadius + e.deltaY * 0.005));
         }, { passive: false });
 
-        // 터치 1손가락 회전 & 2손가락 핀치 줌
-        dom.addEventListener('touchstart', (e) => {
+        // 모바일·태블릿 터치 조작 (1손가락 회전 / 2손가락 핀치 줌)
+        container.addEventListener('touchstart', (e) => {
           if (e.touches.length === 1) {
-            camCtrl.isDragging = true;
-            camCtrl.lastX = e.touches[0].clientX;
-            camCtrl.lastY = e.touches[0].clientY;
+            camState.isDragging = true;
+            camState.prevX = e.touches[0].clientX;
+            camState.prevY = e.touches[0].clientY;
           } else if (e.touches.length === 2) {
-            camCtrl.isDragging = false;
+            camState.isDragging = false;
             const dx = e.touches[0].clientX - e.touches[1].clientX;
             const dy = e.touches[0].clientY - e.touches[1].clientY;
-            camCtrl.pinchDist = Math.hypot(dx, dy);
+            camState.pinchStartDist = Math.hypot(dx, dy);
+            camState.pinchStartRadius = camState.targetRadius;
           }
         }, { passive: true });
 
-        dom.addEventListener('touchmove', (e) => {
-          if (e.touches.length === 1 && camCtrl.isDragging) {
-            e.preventDefault();
-            const dx = e.touches[0].clientX - camCtrl.lastX;
-            const dy = e.touches[0].clientY - camCtrl.lastY;
-            camCtrl.lastX = e.touches[0].clientX;
-            camCtrl.lastY = e.touches[0].clientY;
-
-            camCtrl.targetTheta -= dx * 0.01;
-            camCtrl.targetPhi = Math.max(0.08, Math.min(Math.PI - 0.08, camCtrl.targetPhi - dy * 0.01));
-          } else if (e.touches.length === 2) {
-            e.preventDefault();
+        container.addEventListener('touchmove', (e) => {
+          e.preventDefault();
+          if (e.touches.length === 1 && camState.isDragging) {
+            const dx = e.touches[0].clientX - camState.prevX;
+            const dy = e.touches[0].clientY - camState.prevY;
+            camState.prevX = e.touches[0].clientX;
+            camState.prevY = e.touches[0].clientY;
+            camState.targetTheta -= dx * 0.01;
+            camState.targetPhi = Math.max(0.08, Math.min(Math.PI - 0.08, camState.targetPhi - dy * 0.01));
+          } else if (e.touches.length === 2 && camState.pinchStartDist > 0) {
             const dx = e.touches[0].clientX - e.touches[1].clientX;
             const dy = e.touches[0].clientY - e.touches[1].clientY;
             const dist = Math.hypot(dx, dy);
-            const delta = camCtrl.pinchDist - dist;
-            camCtrl.pinchDist = dist;
-            camCtrl.targetRadius = Math.max(4.5, Math.min(18, camCtrl.targetRadius + delta * 0.03));
+            const scale = camState.pinchStartDist / Math.max(10, dist);
+            camState.targetRadius = Math.max(3.6, Math.min(15, camState.pinchStartRadius * scale));
           }
         }, { passive: false });
 
-        dom.addEventListener('touchend', () => {
-          camCtrl.isDragging = false;
+        container.addEventListener('touchend', () => {
+          camState.isDragging = false;
+          camState.pinchStartDist = 0;
         });
       }
 
-      /* =====================================================================
-       * 5. 3D 회전체 & 단면 메쉬 생성 엔진
-       * ===================================================================== */
+      function updateCameraPositionImmediate() {
+        if (!camera) return;
+        const r = camState.radius;
+        camera.position.set(
+          r * Math.sin(camState.phi) * Math.sin(camState.theta),
+          r * Math.cos(camState.phi),
+          r * Math.sin(camState.phi) * Math.cos(camState.theta)
+        );
+        camera.lookAt(0, 0, 0);
+      }
 
-      /** 이전 프레임의 3D 메쉬 메모리 해제 */
-      function clearSolidGroup() {
-        while (solidGroup.children.length > 0) {
-          const obj = solidGroup.children[0];
-          solidGroup.remove(obj);
+      // =========================================================================
+      // 5. 3D 회전체 · 와이어프레임 · 단면 메쉬 생성 엔진
+      // =========================================================================
+
+      /** Three.js 그룹 내 지오메트리 및 머티리얼 메모리 안전 해제 */
+      function clearGroup(group) {
+        if (!group) return;
+        while (group.children.length > 0) {
+          const obj = group.children[0];
+          group.remove(obj);
           if (obj.geometry) obj.geometry.dispose();
           if (obj.material) {
-            if (Array.isArray(obj.material)) {
-              obj.material.forEach(m => m.dispose());
-            } else {
-              obj.material.dispose();
-            }
+            if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+            else obj.material.dispose();
           }
         }
       }
 
-      /** 2D 프로파일 좌표로 THREE.Shape 생성 */
-      function createProfileShape(points) {
-        const shape = new THREE.Shape();
-        shape.moveTo(points[0].r, points[0].y);
-        for (let i = 1; i < points.length; i++) {
-          shape.lineTo(points[i].r, points[i].y);
+      /** 2D 프로필({r, y})에서 회전축(r=0) 위의 퇴화 변을 제외한 연속 회전 경로 추출 */
+      function extractLathePolylines(pts) {
+        const n = pts.length;
+        const segments = [];
+        let current = [];
+
+        for (let i = 0; i < n; i++) {
+          const p1 = pts[i];
+          const p2 = pts[(i + 1) % n];
+          const bothOnAxis = p1.r <= 0.001 && p2.r <= 0.001;
+
+          if (bothOnAxis) {
+            if (current.length >= 2) {
+              segments.push(current);
+            }
+            current = [];
+          } else {
+            if (current.length === 0) {
+              current.push(new THREE.Vector2(Math.max(0.0005, p1.r), p1.y));
+            }
+            current.push(new THREE.Vector2(Math.max(0.0005, p2.r), p2.y));
+          }
         }
+        if (current.length >= 2) {
+          segments.push(current);
+        }
+        return segments;
+      }
+
+      /** 2D 프로필로 평면 ShapeGeometry 생성 (mirrorX=true면 +x 쪽 대칭 도형) */
+      function createProfileShapeGeometry(pts, mirrorX) {
+        const shape = new THREE.Shape();
+        const sign = mirrorX ? 1 : -1;
+        pts.forEach((p, idx) => {
+          const x = sign * p.r;
+          if (idx === 0) shape.moveTo(x, p.y);
+          else shape.lineTo(x, p.y);
+        });
         shape.closePath();
-        return shape;
+        return new THREE.ShapeGeometry(shape);
       }
 
       /**
-       * 회전체의 위선(회전 궤적 원)과 경선(모선 방향 윤곽선)으로 구성된
-       * 대각선 없는 깔끔한 수학적 와이어프레임 LineSegments 생성
+       * 수학적 와이어프레임(위선: 회전 궤적 원 + 경선: 모선 방향 윤곽) 생성
+       * 삼각형 대각선이 얽히지 않아 교과 수업에서 회전 원리가 명확히 보임
        */
-      function buildWireframeLines(points, phiStart, angleRad, isFull, clipPlanes, colorHex, opacity) {
+      function populateWireframeGroup(targetGroup, pts, rotRad, colorHex, opacityVal, clipPlanes) {
+        if (!pts || pts.length < 3) return;
+        const lineMat = new THREE.LineBasicMaterial({
+          color: colorHex,
+          transparent: true,
+          opacity: opacityVal,
+          clippingPlanes: clipPlanes || []
+        });
+
+        // 1) 경선(Meridians): 회전 각도 간격마다 원래 평면도형 윤곽선 배치
+        const meridianCount = Math.max(2, Math.round((rotRad / (Math.PI * 2)) * 12));
+        for (let m = 0; m <= meridianCount; m++) {
+          // 360도일 때 마지막 중복 방지
+          if (rotRad >= Math.PI * 2 - 0.001 && m === meridianCount) continue;
+          const a = (rotRad * m) / meridianCount;
+          const cosA = Math.cos(a);
+          const sinA = Math.sin(a);
+          const positions = [];
+          for (let i = 0; i <= pts.length; i++) {
+            const p = pts[i % pts.length];
+            positions.push(-p.r * cosA, p.y, p.r * sinA);
+          }
+          const geo = new THREE.BufferGeometry();
+          geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+          targetGroup.add(new THREE.Line(geo, lineMat));
+        }
+
+        // 2) 위선(Latitudes): 각 꼭짓점(곡선은 간격 조절)의 원형 회전 궤적
+        if (rotRad > 0.01) {
+          const step = pts.length > 16 ? Math.max(1, Math.floor(pts.length / 12)) : 1;
+          const arcSegs = Math.max(12, Math.round((rotRad / (Math.PI * 2)) * 48));
+          for (let i = 0; i < pts.length; i += step) {
+            const p = pts[i];
+            if (p.r < 0.03) continue;
+            const positions = [];
+            for (let s = 0; s <= arcSegs; s++) {
+              const a = (rotRad * s) / arcSegs;
+              positions.push(-p.r * Math.cos(a), p.y, p.r * Math.sin(a));
+            }
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            targetGroup.add(new THREE.Line(geo, lineMat));
+          }
+        }
+      }
+
+      /** 수평 원판/고리 단면 메쉬 생성 (LatheGeometry 좌표계와 100% 일치) */
+      function createHorizontalRingMesh(rIn, rOut, yPos, rotRad, material) {
+        const segs = Math.max(16, Math.round((rotRad / (Math.PI * 2)) * 64));
         const positions = [];
-        const n = points.length;
+        const indices = [];
 
-        // 1) 긴 변을 적당히 분할하여 원기둥·원뿔 옆면에도 중간 위선(수평 원)을 생성
-        const sampledRings = [];
-        for (let i = 0; i < n; i++) {
-          const a = points[i];
-          const b = points[(i + 1) % n];
-          const dist = Math.hypot(b.r - a.r, b.y - a.y);
-          const sub = Math.max(1, Math.min(6, Math.round(dist / 0.65)));
-          for (let s = 0; s < sub; s++) {
-            const t = s / sub;
-            sampledRings.push({
-              r: a.r + (b.r - a.r) * t,
-              y: a.y + (b.y - a.y) * t
-            });
-          }
+        for (let i = 0; i <= segs; i++) {
+          const a = (rotRad * i) / segs;
+          const cosA = Math.cos(a);
+          const sinA = Math.sin(a);
+          // 안쪽 점 (2*i), 바깥쪽 점 (2*i + 1)
+          positions.push(-rIn * cosA, yPos, rIn * sinA);
+          positions.push(-rOut * cosA, yPos, rOut * sinA);
         }
 
-        // 2) 위선 (회전축에 수직인 원형 회전 궤적)
-        const arcSteps = Math.max(12, Math.round((state.rotAngle / 360) * 56));
-        for (let k = 0; k < sampledRings.length; k++) {
-          const p = sampledRings[k];
-          if (p.r <= 0.008) continue;
-          for (let s = 0; s < arcSteps; s++) {
-            const phi0 = phiStart + (angleRad * s) / arcSteps;
-            const phi1 = phiStart + (angleRad * (s + 1)) / arcSteps;
-            positions.push(
-              p.r * Math.sin(phi0), p.y, p.r * Math.cos(phi0),
-              p.r * Math.sin(phi1), p.y, p.r * Math.cos(phi1)
-            );
-          }
-        }
-
-        // 3) 경선 (회전축을 포함한 방향의 모선·단면 윤곽선)
-        const meridianCount = Math.max(4, Math.round((state.rotAngle / 360) * 16));
-        const maxM = isFull ? meridianCount - 1 : meridianCount;
-        for (let m = 0; m <= maxM; m++) {
-          const phi = phiStart + (angleRad * m) / meridianCount;
-          const sinP = Math.sin(phi);
-          const cosP = Math.cos(phi);
-          for (let i = 0; i < n; i++) {
-            const a = points[i];
-            const b = points[(i + 1) % n];
-            positions.push(
-              a.r * sinP, a.y, a.r * cosP,
-              b.r * sinP, b.y, b.r * cosP
-            );
-          }
+        for (let i = 0; i < segs; i++) {
+          const a = i * 2;
+          const b = a + 1;
+          const c = a + 2;
+          const d = a + 3;
+          indices.push(a, b, d, a, d, c);
         }
 
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-        const mat = new THREE.LineBasicMaterial({
-          color: colorHex,
-          transparent: opacity < 1,
-          opacity: opacity,
-          clippingPlanes: clipPlanes
-        });
-        return new THREE.LineSegments(geo, mat);
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        return new THREE.Mesh(geo, material);
       }
 
-      /**
-       * 현재 상태에 맞춰 3D 회전체, 부분 회전 절개면, 수직/축포함 단면 메쉬를 모두 갱신
-       */
-      function rebuild3DSolid() {
-        clearSolidGroup();
+      /** 수평 단면 경계 원 강조선 생성 */
+      function createHorizontalCircleLine(radius, yPos, rotRad, colorHex) {
+        const segs = Math.max(20, Math.round((rotRad / (Math.PI * 2)) * 64));
+        const positions = [];
+        for (let i = 0; i <= segs; i++) {
+          const a = (rotRad * i) / segs;
+          positions.push(-radius * Math.cos(a), yPos, radius * Math.sin(a));
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        const mat = new THREE.LineBasicMaterial({ color: colorHex });
+        return new THREE.Line(geo, mat);
+      }
 
-        const points = state.profilePoints;
-        if (!points || points.length < 3) return;
+      /** 현재 상태(도형, 회전각, 와이어프레임, 투명도, 단면)에 따라 3D 전체 재구성 */
+      function rebuild3DScene() {
+        if (!scene) return;
 
-        // 2D 캔버스(회전축 왼쪽)와 1:1 일치하도록 시작 각도를 -PI/2로 설정
-        const phiStart = -Math.PI / 2;
-        const angleRad = THREE.MathUtils.degToRad(state.rotAngle);
-        const isFull = state.rotAngle >= 359.5;
-        const segments = Math.max(8, Math.round((state.rotAngle / 360) * 72));
+        clearGroup(solidGroup);
+        clearGroup(ghostGroup);
+        clearGroup(wireframeGroup);
+        clearGroup(ghostWireframeGroup);
+        clearGroup(profileGroup);
+        clearGroup(capGroup);
+        clearGroup(cutPlaneGroup);
 
-        // 1) 클리핑 평면 설정
-        let activeClipPlanes = [];
-        let ghostClipPlanes = [];
-        const alphaRad = THREE.MathUtils.degToRad(state.sliceAngle);
+        axisGroup.visible = state.showAxis;
+
+        const pts = state.profile;
+        if (!pts || pts.length < 3) return;
+
+        const rotRad = (state.rotAngle * Math.PI) / 180;
+        const isPartial = state.rotAngle > 0 && state.rotAngle < 360;
+        const isWireOnly = state.renderMode === 'wireframe';
+        const isOverlay = state.renderMode === 'overlay';
+
+        // 1) 클리핑 평면 구성 (메인 입체용 vs 잘려 나간 고스트용)
+        let mainClips = [];
+        let ghostClips = [];
 
         if (state.sliceMode === 'horizontal') {
-          // y <= sliceHeight 영역을 남기고 위쪽 절단
-          activeClipPlanes = [new THREE.Plane(new THREE.Vector3(0, -1, 0), state.sliceHeight)];
-          ghostClipPlanes = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -state.sliceHeight)];
+          mainClips = [new THREE.Plane(new THREE.Vector3(0, -1, 0), state.sliceHeight)];
+          ghostClips = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -state.sliceHeight)];
         } else if (state.sliceMode === 'axial') {
-          // 회전축 포함 평면: alpha=0일 때 앞쪽(z>0)을 잘라내고 뒤쪽(z<=0)을 남김
-          const nx = -Math.sin(alphaRad);
-          const nz = -Math.cos(alphaRad);
-          activeClipPlanes = [new THREE.Plane(new THREE.Vector3(nx, 0, nz), 0)];
-          ghostClipPlanes = [new THREE.Plane(new THREE.Vector3(-nx, 0, -nz), 0)];
+          const th = (state.sliceAngle * Math.PI) / 180;
+          const nx = -Math.sin(th);
+          const nz = -Math.cos(th);
+          mainClips = [new THREE.Plane(new THREE.Vector3(nx, 0, nz), 0)];
+          ghostClips = [new THREE.Plane(new THREE.Vector3(-nx, 0, -nz), 0)];
         }
 
-        // 2) 회전 대상 LatheGeometry 생성 (폐곡선 유지)
-        const lathePts = points.map(p => new THREE.Vector2(p.r, p.y));
-        lathePts.push(new THREE.Vector2(points[0].r, points[0].y));
+        // 2) 회전 입체 메쉬 생성 (rotAngle > 0일 때)
+        if (rotRad > 0.005) {
+          const polylines = extractLathePolylines(pts);
+          const latheSegs = Math.max(16, Math.round((state.rotAngle / 360) * 64));
 
-        const isTransparent = state.opacity < 0.99;
-        const isWireframeOnly = state.renderMode === 'wireframe';
-        const showWireframeOverlay = state.renderMode === 'overlay';
+          // 바깥 면 & 안쪽 면 재질 설정
+          const effectiveOpacity = isWireOnly ? 0.05 : state.opacity;
+          const isTransparent = effectiveOpacity < 0.99;
 
-        if (state.rotAngle > 0.5) {
-          // 입체 면 렌더링 ('solid' 또는 'overlay' 모드)
-          if (!isWireframeOnly) {
-            const latheGeo = new THREE.LatheGeometry(lathePts, segments, phiStart, angleRad);
-            latheGeo.computeVertexNormals();
+          const outerMat = new THREE.MeshStandardMaterial({
+            color: 0x3b82f6,
+            roughness: 0.35,
+            metalness: 0.08,
+            side: state.distinctInnerColor ? THREE.FrontSide : THREE.DoubleSide,
+            transparent: isTransparent,
+            opacity: effectiveOpacity,
+            depthWrite: !isWireOnly && effectiveOpacity > 0.85,
+            clippingPlanes: mainClips
+          });
 
-            // 바깥쪽 면 (파란색/인디고 계열)
-            const outerMat = new THREE.MeshStandardMaterial({
-              color: 0x3b82f6,
-              roughness: 0.35,
-              metalness: 0.08,
+          const innerMat = new THREE.MeshStandardMaterial({
+            color: 0xf59e0b, // 내부 빈 공간·안쪽 면은 따뜻한 앰버 색으로 명확히 구분
+            roughness: 0.45,
+            metalness: 0.05,
+            side: THREE.BackSide,
+            transparent: isTransparent,
+            opacity: Math.min(1, effectiveOpacity + 0.05),
+            depthWrite: !isWireOnly && effectiveOpacity > 0.85,
+            clippingPlanes: mainClips
+          });
+
+          polylines.forEach((linePts) => {
+            // phiStart = -PI/2 로 설정해 2D 캔버스 왼쪽(-x)에서 시작
+            const geo = new THREE.LatheGeometry(linePts, latheSegs, -Math.PI / 2, rotRad);
+            solidGroup.add(new THREE.Mesh(geo, outerMat));
+            if (state.distinctInnerColor) {
+              solidGroup.add(new THREE.Mesh(geo.clone(), innerMat));
+            }
+          });
+
+          // 부분 회전(0° < angle < 360°) 시 시작 단면과 끝 단면을 채워 속이 찬 입체감 유지
+          if (isPartial && !isWireOnly) {
+            const endCapMat = new THREE.MeshStandardMaterial({
+              color: 0x60a5fa,
+              roughness: 0.4,
+              side: THREE.DoubleSide,
               transparent: isTransparent,
-              opacity: state.opacity,
-              side: THREE.FrontSide,
-              clippingPlanes: activeClipPlanes,
-              depthWrite: !isTransparent
+              opacity: effectiveOpacity,
+              clippingPlanes: mainClips
             });
-            const outerMesh = new THREE.Mesh(latheGeo, outerMat);
-            outerMesh.renderOrder = 2;
-            solidGroup.add(outerMesh);
+            const startCap = new THREE.Mesh(createProfileShapeGeometry(pts, false), endCapMat);
+            const endCap = new THREE.Mesh(createProfileShapeGeometry(pts, false), endCapMat.clone());
+            endCap.rotation.y = rotRad;
+            solidGroup.add(startCap, endCap);
+          }
 
-            // 안쪽 면 (내부 빈 공간 / 속 들여다보기 구분용 따뜻한 주황/앰버 색상)
-            const innerColor = state.highlightInterior ? 0xf59e0b : 0x2563eb;
-            const innerMat = new THREE.MeshStandardMaterial({
-              color: innerColor,
-              roughness: 0.48,
-              metalness: 0.05,
-              transparent: isTransparent,
-              opacity: Math.min(1, state.opacity + 0.05),
-              side: THREE.BackSide,
-              clippingPlanes: activeClipPlanes,
-              depthWrite: !isTransparent
-            });
-            const innerMesh = new THREE.Mesh(latheGeo.clone(), innerMat);
-            innerMesh.renderOrder = 1;
-            solidGroup.add(innerMesh);
-
-            // 단면 자르기 시 '잘린 부분 흐리게 보기(Ghost)' 표시
-            if (state.sliceMode !== 'none' && state.showGhostHalf) {
+          // 잘려 나간 부분 고스트 표시 (단면 모드 && showGhost)
+          if (state.sliceMode !== 'none' && state.showGhost) {
+            if (!isWireOnly) {
               const ghostMat = new THREE.MeshStandardMaterial({
                 color: 0x94a3b8,
                 roughness: 0.5,
-                transparent: true,
-                opacity: 0.14,
                 side: THREE.DoubleSide,
-                clippingPlanes: ghostClipPlanes,
-                depthWrite: false
+                transparent: true,
+                opacity: 0.16,
+                depthWrite: false,
+                clippingPlanes: ghostClips
               });
-              const ghostMesh = new THREE.Mesh(latheGeo.clone(), ghostMat);
-              ghostMesh.renderOrder = 0;
-              solidGroup.add(ghostMesh);
+              polylines.forEach((linePts) => {
+                const geo = new THREE.LatheGeometry(linePts, latheSegs, -Math.PI / 2, rotRad);
+                ghostGroup.add(new THREE.Mesh(geo, ghostMat));
+              });
+            }
+            if (isWireOnly || isOverlay) {
+              populateWireframeGroup(ghostWireframeGroup, pts, rotRad, 0x94a3b8, 0.35, ghostClips);
             }
           }
 
-          // 수학적 와이어프레임 (위선 + 경선) 렌더링
-          if (isWireframeOnly || showWireframeOverlay) {
-            const wireColor = isWireframeOnly ? 0x2563eb : 0x1e3a8a;
-            const wireOpacity = isWireframeOnly ? 0.88 : 0.35;
-            const wireLines = buildWireframeLines(
-              points, phiStart, angleRad, isFull, activeClipPlanes, wireColor, wireOpacity
-            );
-            wireLines.renderOrder = 3;
-            solidGroup.add(wireLines);
-
-            // 와이어프레임 전용 모드에서 단면 자르기 시 잘린 부분을 옅은 회색 선으로 표시
-            if (isWireframeOnly && state.sliceMode !== 'none' && state.showGhostHalf) {
-              const ghostWire = buildWireframeLines(
-                points, phiStart, angleRad, isFull, ghostClipPlanes, 0x94a3b8, 0.22
-              );
-              ghostWire.renderOrder = 0;
-              solidGroup.add(ghostWire);
-            }
+          // 와이어프레임 레이어 생성 (면+선 / 와이어 모드)
+          if (isOverlay || isWireOnly) {
+            const wireColor = isWireOnly ? 0x3730a3 : 0x1e3a8a;
+            const wireOpacity = isWireOnly ? 0.85 : 0.32;
+            populateWireframeGroup(wireframeGroup, pts, rotRad, wireColor, wireOpacity, mainClips);
           }
         }
 
-        // 3) 2D 평면도형(ShapeGeometry)으로 시작면/회전 선단면/기준면 구성
-        const profileShape = createProfileShape(points);
-        const profileGeo = new THREE.ShapeGeometry(profileShape);
-
-        // 3-A. 원래 평면도형(회전축 왼쪽, phi = -PI/2) 강조 표시
-        if (state.showBaseProfile || state.rotAngle <= 0.5) {
-          const baseMat = new THREE.MeshStandardMaterial({
-            color: state.rotAngle <= 0.5 ? 0x4f46e5 : 0x10b981,
-            roughness: 0.4,
-            transparent: true,
-            opacity: state.rotAngle <= 0.5 ? 0.92 : (isWireframeOnly ? 0.32 : 0.65),
-            side: THREE.DoubleSide,
-            clippingPlanes: activeClipPlanes,
-            polygonOffset: true,
-            polygonOffsetFactor: -1
-          });
-          const baseMesh = new THREE.Mesh(profileGeo.clone(), baseMat);
-          baseMesh.rotation.y = phiStart - Math.PI / 2;
-          baseMesh.renderOrder = 4;
-          solidGroup.add(baseMesh);
-
-          // 평면도형 외곽선 강조
-          const edgePts = points.map(p => new THREE.Vector3(p.r, p.y, 0));
-          edgePts.push(new THREE.Vector3(points[0].r, points[0].y, 0));
-          const edgeGeo = new THREE.BufferGeometry().setFromPoints(edgePts);
-          const edgeMat = new THREE.LineBasicMaterial({
-            color: 0x047857,
-            clippingPlanes: activeClipPlanes
-          });
-          const edgeLine = new THREE.Line(edgeGeo, edgeMat);
-          edgeLine.rotation.y = phiStart - Math.PI / 2;
-          solidGroup.add(edgeLine);
-        }
-
-        // 3-B. 부분 회전(0 < angle < 360)일 때 회전 절개면(Cap) 막기 (와이어프레임 전용 모드에서는 내부 투시를 위해 생략)
-        if (state.rotAngle > 0.5 && !isFull && !isWireframeOnly) {
-          const capMat = new THREE.MeshStandardMaterial({
-            color: state.highlightInterior ? 0xfbbf24 : 0x60a5fa,
-            roughness: 0.45,
-            transparent: isTransparent,
-            opacity: Math.min(1, state.opacity + 0.08),
-            side: THREE.DoubleSide,
-            clippingPlanes: activeClipPlanes
-          });
-
-          // 시작 절개면 (phiStart)
-          if (!state.showBaseProfile) {
-            const startCap = new THREE.Mesh(profileGeo.clone(), capMat);
-            startCap.rotation.y = phiStart - Math.PI / 2;
-            solidGroup.add(startCap);
-          }
-
-          // 회전 선단 절개면 (phiStart + angleRad)
-          const endCap = new THREE.Mesh(profileGeo.clone(), capMat.clone());
-          endCap.rotation.y = (phiStart + angleRad) - Math.PI / 2;
-          solidGroup.add(endCap);
-        }
-
-        // 4) 단면 자르기 모드별 '정확한 3D 절단면(Cap) + 유리 절단판' 생성
-        if (state.sliceMode === 'horizontal' && state.rotAngle > 0.5) {
-          buildHorizontalCutVisuals(points, phiStart, angleRad, segments);
-        } else if (state.sliceMode === 'axial' && state.rotAngle > 0.5) {
-          buildAxialCutVisuals(profileGeo, alphaRad);
-        }
-
-        // 2D 단면 미니 뷰어도 함께 갱신
-        renderSlicePreview2D();
-      }
-
-      /**
-       * 회전축에 수직인 평면(y = sliceHeight) 절단면(원/동심원) 3D 메쉬 생성
-       */
-      function buildHorizontalCutVisuals(points, phiStart, angleRad, segments) {
-        const intervals = computeHorizontalIntervals(points, state.sliceHeight);
-        const thetaStart = phiStart - Math.PI / 2;
-
-        // 각 [rIn, rOut] 구간을 정확한 원판/도넛 링 메쉬로 생성
-        intervals.forEach(([rIn, rOut]) => {
-          const innerR = rIn < 0.01 ? 0 : rIn;
-          const ringGeo = new THREE.RingGeometry(innerR, rOut, Math.max(24, segments), 1, thetaStart, angleRad);
-          const ringMat = new THREE.MeshStandardMaterial({
-            color: 0xf43f5e, // 선명한 장미색 단면 강조
-            emissive: 0x881337,
-            emissiveIntensity: 0.15,
+        // 3) 원래 평면도형 강조 표시 (회전 시작면 -x 쪽에 에메랄드 색으로 표시)
+        if (state.showProfile || state.rotAngle === 0) {
+          const profGeo = createProfileShapeGeometry(pts, false);
+          const profMat = new THREE.MeshStandardMaterial({
+            color: 0x10b981,
             roughness: 0.35,
             side: THREE.DoubleSide,
+            transparent: true,
+            opacity: state.rotAngle === 0 ? 0.88 : 0.72,
             polygonOffset: true,
-            polygonOffsetFactor: -2
+            polygonOffsetFactor: -1,
+            clippingPlanes: mainClips
           });
-          const ringMesh = new THREE.Mesh(ringGeo, ringMat);
-          ringMesh.rotation.x = -Math.PI / 2;
-          ringMesh.position.y = state.sliceHeight;
-          ringMesh.renderOrder = 5;
-          solidGroup.add(ringMesh);
+          const profMesh = new THREE.Mesh(profGeo, profMat);
+          // Z-fighting 방지를 위해 아주 미세하게 앞쪽으로 이동
+          profMesh.position.z = 0.004;
+          profileGroup.add(profMesh);
 
-          // 단면 경계 원 외곽선 강조
-          [rOut, innerR].forEach((rad) => {
-            if (rad <= 0.01) return;
-            const arcPts = [];
-            const steps = 64;
-            for (let i = 0; i <= steps; i++) {
-              const phi = phiStart + (angleRad * i) / steps;
-              arcPts.push(new THREE.Vector3(rad * Math.sin(phi), state.sliceHeight + 0.005, rad * Math.cos(phi)));
+          // 평면도형 외곽 테두리선
+          const borderPos = [];
+          for (let i = 0; i <= pts.length; i++) {
+            const p = pts[i % pts.length];
+            borderPos.push(-p.r, p.y, 0.008);
+          }
+          const borderGeo = new THREE.BufferGeometry();
+          borderGeo.setAttribute('position', new THREE.Float32BufferAttribute(borderPos, 3));
+          const borderMat = new THREE.LineBasicMaterial({ color: 0x047857, clippingPlanes: mainClips });
+          profileGroup.add(new THREE.Line(borderGeo, borderMat));
+        }
+
+        // 4) 절단 단면(Cap) 채우기 및 반투명 절단 평면 표시
+        if (state.sliceMode === 'horizontal' && rotRad > 0.01) {
+          const intervals = computeHorizontalIntervals(pts, state.sliceHeight);
+          const capMat = new THREE.MeshStandardMaterial({
+            color: 0xf43f5e,
+            emissive: 0x9f1239,
+            emissiveIntensity: 0.15,
+            roughness: 0.35,
+            side: THREE.DoubleSide
+          });
+
+          intervals.forEach(([rIn, rOut]) => {
+            const ringMesh = createHorizontalRingMesh(rIn, rOut, state.sliceHeight + 0.003, rotRad, capMat);
+            capGroup.add(ringMesh);
+            capGroup.add(createHorizontalCircleLine(rOut, state.sliceHeight + 0.008, rotRad, 0x9f1239));
+            if (rIn > 0.01) {
+              capGroup.add(createHorizontalCircleLine(rIn, state.sliceHeight + 0.008, rotRad, 0x9f1239));
             }
-            const arcGeo = new THREE.BufferGeometry().setFromPoints(arcPts);
-            const arcMat = new THREE.LineBasicMaterial({ color: 0x9f1239 });
-            solidGroup.add(new THREE.Line(arcGeo, arcMat));
           });
-        });
 
-        // 반투명 유리 절단판
-        if (state.showCutPlane) {
-          const planeGeo = new THREE.PlaneGeometry(6.8, 6.8);
-          const planeMat = new THREE.MeshBasicMaterial({
-            color: 0xfb7185,
-            transparent: true,
-            opacity: 0.14,
-            side: THREE.DoubleSide,
-            depthWrite: false
+          if (state.showCutPlane) {
+            const planeGeo = new THREE.PlaneGeometry(4.8, 4.8);
+            const planeMat = new THREE.MeshBasicMaterial({
+              color: 0xfb7185,
+              transparent: true,
+              opacity: 0.14,
+              side: THREE.DoubleSide,
+              depthWrite: false
+            });
+            const planeMesh = new THREE.Mesh(planeGeo, planeMat);
+            planeMesh.rotation.x = -Math.PI / 2;
+            planeMesh.position.y = state.sliceHeight;
+            cutPlaneGroup.add(planeMesh);
+
+            const edges = new THREE.EdgesGeometry(planeGeo);
+            const edgeLine = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.5 }));
+            edgeLine.rotation.x = -Math.PI / 2;
+            edgeLine.position.y = state.sliceHeight;
+            cutPlaneGroup.add(edgeLine);
+          }
+        } else if (state.sliceMode === 'axial' && rotRad > 0.01) {
+          const th = (state.sliceAngle * Math.PI) / 180;
+          const capMat = new THREE.MeshStandardMaterial({
+            color: 0xf43f5e,
+            emissive: 0x9f1239,
+            emissiveIntensity: 0.15,
+            roughness: 0.35,
+            side: THREE.DoubleSide
           });
-          const planeMesh = new THREE.Mesh(planeGeo, planeMat);
-          planeMesh.rotation.x = -Math.PI / 2;
-          planeMesh.position.y = state.sliceHeight;
-          solidGroup.add(planeMesh);
 
-          const borderGeo = new THREE.EdgesGeometry(planeGeo);
-          const borderMat = new THREE.LineBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.55 });
-          const border = new THREE.LineSegments(borderGeo, borderMat);
-          border.rotation.x = -Math.PI / 2;
-          border.position.y = state.sliceHeight;
-          solidGroup.add(border);
+          // 축 포함 단면은 회전축 좌우 대칭 도형(선대칭도형)으로 정확히 채움
+          const leftCap = new THREE.Mesh(createProfileShapeGeometry(pts, false), capMat);
+          const rightCap = new THREE.Mesh(createProfileShapeGeometry(pts, true), capMat);
+
+          const axialContainer = new THREE.Group();
+          axialContainer.rotation.y = th;
+          // 절단면이 앞쪽으로 미세하게 나오도록 오프셋
+          leftCap.position.z = 0.004;
+          rightCap.position.z = 0.004;
+          axialContainer.add(leftCap, rightCap);
+
+          // 외곽선 강조
+          [false, true].forEach((mirror) => {
+            const sign = mirror ? 1 : -1;
+            const bPos = [];
+            for (let i = 0; i <= pts.length; i++) {
+              const p = pts[i % pts.length];
+              bPos.push(sign * p.r, p.y, 0.01);
+            }
+            const bGeo = new THREE.BufferGeometry();
+            bGeo.setAttribute('position', new THREE.Float32BufferAttribute(bPos, 3));
+            axialContainer.add(new THREE.Line(bGeo, new THREE.LineBasicMaterial({ color: 0x9f1239 })));
+          });
+
+          capGroup.add(axialContainer);
+
+          if (state.showCutPlane) {
+            const planeGeo = new THREE.PlaneGeometry(4.8, 4.6);
+            const planeMat = new THREE.MeshBasicMaterial({
+              color: 0xfb7185,
+              transparent: true,
+              opacity: 0.12,
+              side: THREE.DoubleSide,
+              depthWrite: false
+            });
+            const planeMesh = new THREE.Mesh(planeGeo, planeMat);
+            planeMesh.rotation.y = th;
+            cutPlaneGroup.add(planeMesh);
+
+            const edges = new THREE.EdgesGeometry(planeGeo);
+            const edgeLine = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.5 }));
+            edgeLine.rotation.y = th;
+            cutPlaneGroup.add(edgeLine);
+          }
         }
+
+        // 상태 배지 및 2D 단면 프리뷰 동기화
+        updateHollowBadge();
+        updateStageStatusPill();
+        renderSlicePreview();
       }
 
-      /**
-       * 회전축을 포함한 평면(각도 alphaRad) 절단면(선대칭 도형) 3D 메쉬 생성
-       */
-      function buildAxialCutVisuals(profileGeo, alphaRad) {
-        const capMat = new THREE.MeshStandardMaterial({
-          color: 0xf43f5e,
-          emissive: 0x881337,
-          emissiveIntensity: 0.15,
-          roughness: 0.35,
-          side: THREE.DoubleSide,
-          polygonOffset: true,
-          polygonOffsetFactor: -2
-        });
-
-        // 왼쪽 반평면 (phiL = alpha - PI/2) 및 오른쪽 반평면 (phiR = alpha + PI/2)
-        const phiL = alphaRad - Math.PI / 2;
-        const phiR = alphaRad + Math.PI / 2;
-
-        // 360도 완성 회전체 기준 양쪽 대칭 단면 모두 표시 (부분 회전일 때도 회전 범위에 따라 표시)
-        const angleRad = THREE.MathUtils.degToRad(state.rotAngle);
-        const showRight = state.rotAngle >= 359.5 || (phiR + Math.PI / 2 <= angleRad + 0.02);
-        const showLeft = state.rotAngle >= 359.5 || (alphaRad > 0.02 && alphaRad <= angleRad + 0.02);
-
-        if (showLeft) {
-          const leftCap = new THREE.Mesh(profileGeo.clone(), capMat);
-          leftCap.rotation.y = phiL - Math.PI / 2;
-          leftCap.renderOrder = 5;
-          solidGroup.add(leftCap);
-        }
-        if (showRight) {
-          const rightCap = new THREE.Mesh(profileGeo.clone(), capMat.clone());
-          rightCap.rotation.y = phiR - Math.PI / 2;
-          rightCap.renderOrder = 5;
-          solidGroup.add(rightCap);
-        }
-
-        // 반투명 유리 절단판
-        if (state.showCutPlane) {
-          const planeGeo = new THREE.PlaneGeometry(6.8, 6.4);
-          const planeMat = new THREE.MeshBasicMaterial({
-            color: 0xfb7185,
-            transparent: true,
-            opacity: 0.13,
-            side: THREE.DoubleSide,
-            depthWrite: false
-          });
-          const planeMesh = new THREE.Mesh(planeGeo, planeMat);
-          planeMesh.rotation.y = -alphaRad;
-          solidGroup.add(planeMesh);
-
-          const borderGeo = new THREE.EdgesGeometry(planeGeo);
-          const borderMat = new THREE.LineBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.55 });
-          const border = new THREE.LineSegments(borderGeo, borderMat);
-          border.rotation.y = -alphaRad;
-          solidGroup.add(border);
-        }
-      }
-
-      /* =====================================================================
-       * 6. 2D 평면도형 작도 캔버스 (회전축 왼쪽 그리기)
-       * ===================================================================== */
-      let drawCanvas, drawCtx;
-      const drawLayout = { width: 320, height: 240, axisX: 250, centerY: 120, scale: 36 };
-
+      // =========================================================================
+      // 6. 2D 평면도형 작도 캔버스 (회전축 왼쪽)
+      // =========================================================================
       function initDrawCanvas() {
         drawCanvas = document.getElementById('drawCanvas');
+        if (!drawCanvas) return;
         drawCtx = drawCanvas.getContext('2d');
-        resizeDrawCanvas();
 
-        // 마우스/터치 통합 포인터 이벤트
-        const getPointerCoord = (e) => {
-          const rect = drawCanvas.getBoundingClientRect();
-          const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-          const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-          const px = clientX - rect.left;
-          const py = clientY - rect.top;
-          return screenToMath(px, py);
-        };
-
-        const handlePointerDown = (e) => {
-          e.preventDefault();
-          const pt = getPointerCoord(e);
-          if (!pt) return;
-
-          if (state.drawMode === 'polygon') {
-            // 첫 점 근처를 다시 클릭하면 도형 자동 완성
-            if (state.draftPoints.length >= 3) {
-              const first = state.draftPoints[0];
-              if (Math.hypot(pt.r - first.r, pt.y - first.y) < 0.35) {
-                finalizeCustomShape();
-                return;
-              }
-            }
-            state.draftPoints.push(pt);
-            renderDrawCanvas();
-          } else {
-            // 자유곡선 모드 시작
-            state.isFreehandDrawing = true;
-            state.draftPoints = [pt];
-            renderDrawCanvas();
-          }
-        };
-
-        const handlePointerMove = (e) => {
-          const rect = drawCanvas.getBoundingClientRect();
-          const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-          const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-          const px = clientX - rect.left;
-          const py = clientY - rect.top;
-          const pt = screenToMath(px, py);
-          state.hoverPoint = pt;
-
-          if (state.drawMode === 'freehand' && state.isFreehandDrawing && pt) {
-            e.preventDefault();
-            const last = state.draftPoints[state.draftPoints.length - 1];
-            if (!last || Math.hypot(pt.r - last.r, pt.y - last.y) > 0.08) {
-              state.draftPoints.push(pt);
-            }
-          }
-          renderDrawCanvas();
-        };
-
-        const handlePointerUp = () => {
-          if (state.drawMode === 'freehand' && state.isFreehandDrawing) {
-            state.isFreehandDrawing = false;
-            if (state.draftPoints.length >= 4) {
-              state.draftPoints = simplifyFreehand(state.draftPoints, 0.14);
-              finalizeCustomShape();
-            } else {
-              state.draftPoints = [];
-              showToast('조금 더 크게 드래그해서 닫힌 도형을 그려 주세요!');
-              renderDrawCanvas();
-            }
-          }
-        };
-
-        drawCanvas.addEventListener('mousedown', handlePointerDown);
-        drawCanvas.addEventListener('mousemove', handlePointerMove);
-        window.addEventListener('mouseup', handlePointerUp);
-        drawCanvas.addEventListener('mouseleave', () => {
-          state.hoverPoint = null;
+        // 포인터 이벤트 통합 처리 (마우스 + 터치 + 펜)
+        drawCanvas.addEventListener('pointerdown', handleDrawPointerDown);
+        drawCanvas.addEventListener('pointermove', handleDrawPointerMove);
+        drawCanvas.addEventListener('pointerup', handleDrawPointerUp);
+        drawCanvas.addEventListener('pointerleave', () => {
+          state.hoverDrawPt = null;
+          if (state.isFreehandDrawing) finishFreehandStroke();
           renderDrawCanvas();
         });
-
-        drawCanvas.addEventListener('touchstart', handlePointerDown, { passive: false });
-        drawCanvas.addEventListener('touchmove', handlePointerMove, { passive: false });
-        window.addEventListener('touchend', handlePointerUp);
       }
 
-      function resizeDrawCanvas() {
-        if (!drawCanvas) return;
-        const rect = drawCanvas.parentElement.getBoundingClientRect();
-        const w = Math.max(200, Math.floor(rect.width));
-        const h = Math.max(150, Math.floor(rect.height));
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-        drawCanvas.width = w * dpr;
-        drawCanvas.height = h * dpr;
-        drawCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-        drawLayout.width = w;
-        drawLayout.height = h;
-        // 회전축을 오른쪽 76% 위치에 두어 왼쪽에 넉넉한 작도 공간, 오른쪽에 대칭 미리보기 공간 배치
-        drawLayout.axisX = Math.round(w * 0.74);
-        drawLayout.centerY = Math.round(h * 0.5);
-        drawLayout.scale = Math.min((drawLayout.axisX - 24) / MAX_RADIUS, (h * 0.44) / 2.6);
-
-        renderDrawCanvas();
+      /** 2D 캔버스 좌표 변환 계수 계산 */
+      function getDrawTransform() {
+        const w = drawCanvas.clientWidth || 320;
+        const h = drawCanvas.clientHeight || 220;
+        const axisX = w * 0.68; // 회전축을 우측 68% 위치에 배치 (왼쪽 작도 공간 확보 + 오른쪽 대칭 미리보기)
+        const centerY = h * 0.5;
+        const scale = Math.min((axisX - 18) / DRAW_WORLD.maxR, (h * 0.45) / DRAW_WORLD.maxY);
+        return { w, h, axisX, centerY, scale };
       }
 
-      /** 2D 캔버스 픽셀 좌표 → 수학 좌표 {r, y} (회전축 왼쪽 r >= 0 영역으로 제한) */
-      function screenToMath(px, py) {
-        let r = (drawLayout.axisX - px) / drawLayout.scale;
-        let y = (drawLayout.centerY - py) / drawLayout.scale;
+      function worldToDrawCanvas(pt, tf) {
+        return {
+          x: tf.axisX - pt.r * tf.scale,
+          y: tf.centerY - pt.y * tf.scale
+        };
+      }
 
-        // 회전축 오른쪽을 눌러도 회전축(r=0)에 안전하게 클램프
-        r = Math.max(0, Math.min(MAX_RADIUS, r));
-        y = Math.max(-2.6, Math.min(2.6, y));
+      function drawCanvasToWorld(clientX, clientY, applySnap) {
+        const rect = drawCanvas.getBoundingClientRect();
+        const cx = clientX - rect.left;
+        const cy = clientY - rect.top;
+        const tf = getDrawTransform();
 
-        if (state.gridSnap && state.drawMode === 'polygon') {
-          const step = 0.5;
-          r = Math.round(r / step) * step;
-          y = Math.round(y / step) * step;
-        } else if (r < 0.14) {
-          // 축 아주 근처는 깔끔하게 축에 붙이기
-          r = 0;
+        let r = (tf.axisX - cx) / tf.scale;
+        let y = (tf.centerY - cy) / tf.scale;
+
+        // 회전축 왼쪽 영역으로 엄격하게 제한 (r >= 0)
+        r = Math.max(0, Math.min(DRAW_WORLD.maxR, r));
+        y = Math.max(DRAW_WORLD.minY, Math.min(DRAW_WORLD.maxY, y));
+
+        if (applySnap && state.gridSnap) {
+          const s = DRAW_WORLD.snapStep;
+          r = Math.round(r / s) * s;
+          y = Math.round(y / s) * s;
         }
         return { r, y };
       }
 
-      /** 수학 좌표 {r, y} → 2D 캔버스 픽셀 (왼쪽: side = -1, 오른쪽 대칭: side = +1) */
-      function mathToScreen(r, y, side = -1) {
-        return {
-          x: drawLayout.axisX + side * r * drawLayout.scale,
-          y: drawLayout.centerY - y * drawLayout.scale
-        };
+      function handleDrawPointerDown(e) {
+        e.preventDefault();
+        drawCanvas.setPointerCapture(e.pointerId);
+
+        if (state.drawMode === 'polygon') {
+          const pt = drawCanvasToWorld(e.clientX, e.clientY, true);
+          // 3개 이상 찍힌 상태에서 첫 점 근처를 다시 누르면 즉시 닫아 회전체 생성
+          if (state.draftPoints.length >= 3) {
+            const first = state.draftPoints[0];
+            if (Math.hypot(pt.r - first.r, pt.y - first.y) < 0.28) {
+              commitDraftProfile();
+              return;
+            }
+          }
+          state.draftPoints.push(pt);
+          renderDrawCanvas();
+        } else {
+          // 자유곡선 모드 시작
+          state.isFreehandDrawing = true;
+          state.draftPoints = [drawCanvasToWorld(e.clientX, e.clientY, false)];
+          renderDrawCanvas();
+        }
       }
 
-      /** 사용자가 그린 임시 도형을 확정하여 3D 회전체로 즉시 반영 */
-      function finalizeCustomShape() {
-        const normalized = normalizePolygon(state.draftPoints);
-        if (normalized.length < 3) {
-          showToast('최소 3개 이상의 꼭짓점을 찍어 닫힌 도형을 만들어 주세요.');
+      function handleDrawPointerMove(e) {
+        if (state.drawMode === 'freehand' && state.isFreehandDrawing) {
+          const pt = drawCanvasToWorld(e.clientX, e.clientY, false);
+          const last = state.draftPoints[state.draftPoints.length - 1];
+          if (!last || Math.hypot(pt.r - last.r, pt.y - last.y) > 0.08) {
+            state.draftPoints.push(pt);
+            renderDrawCanvas();
+          }
+        } else if (state.drawMode === 'polygon') {
+          state.hoverDrawPt = drawCanvasToWorld(e.clientX, e.clientY, true);
+          renderDrawCanvas();
+        }
+      }
+
+      function handleDrawPointerUp(e) {
+        if (state.drawMode === 'freehand' && state.isFreehandDrawing) {
+          finishFreehandStroke();
+        }
+      }
+
+      function finishFreehandStroke() {
+        state.isFreehandDrawing = false;
+        if (state.draftPoints.length >= 4) {
+          commitDraftProfile();
+        } else {
+          state.draftPoints = [];
+          renderDrawCanvas();
+          showToast('회전축 왼쪽에 도형을 조금 더 크게 그려 보세요.');
+        }
+      }
+
+      /** 사용자가 그린 임시 점 목록을 확정해 3D 회전체로 변환 */
+      function commitDraftProfile() {
+        const normalized = normalizeProfile(state.draftPoints);
+        if (normalized.length < 3 || Math.abs(computeSignedArea(normalized)) < 0.03) {
+          showToast('넓이가 있는 닫힌 평면도형(점 3개 이상)을 그려 주세요.');
           return;
         }
-        state.profilePoints = normalized;
+        state.profile = normalized;
         state.draftPoints = [];
-        state.currentPresetKey = 'custom';
-        state.currentShapeName = '직접 그린 도형';
+        state.presetKey = 'custom';
+        state.shapeLabel = '직접 그린 회전체';
+        document.getElementById('stageShapeName').textContent = state.shapeLabel;
 
-        updatePresetButtonHighlight();
-        syncSliceHeightRange();
-        updateShapeBadges();
-        rebuild3DSolid();
+        // 프리셋 선택 강조 해제
+        document.querySelectorAll('.preset-btn').forEach((btn) => {
+          btn.classList.remove('bg-indigo-50', 'border-indigo-400', 'text-indigo-800', 'shadow-sm');
+          btn.classList.add('bg-white', 'border-slate-200', 'text-slate-700');
+        });
+
+        // 수직 단면 슬라이더를 도형 높이에 맞게 중앙 배치
+        const bounds = getProfileBounds(state.profile);
+        const midY = (bounds.minY + bounds.maxY) * 0.5;
+        state.sliceHeight = Math.round(midY * 20) / 20;
+        const hSlider = document.getElementById('sliceHeightSlider');
+        if (hSlider) {
+          hSlider.value = state.sliceHeight;
+          document.getElementById('sliceHeightLabel').textContent = `y = ${state.sliceHeight.toFixed(1)}`;
+        }
+
         renderDrawCanvas();
-        showToast('직접 그린 평면도형으로 회전체를 만들었어요!');
+        rebuild3DScene();
+        showToast('직접 그린 평면도형으로 회전체를 만들었습니다!');
       }
 
       /** 2D 작도 캔버스 렌더링 */
       function renderDrawCanvas() {
-        if (!drawCtx) return;
-        const { width, height, axisX, centerY, scale } = drawLayout;
-        drawCtx.clearRect(0, 0, width, height);
+        if (!drawCanvas || !drawCtx) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = drawCanvas.clientWidth;
+        const h = drawCanvas.clientHeight;
+        if (w <= 0 || h <= 0) return;
 
-        // 1) 오른쪽 영역 (회전 대칭 미리보기 영역) 연하게 구분
+        if (drawCanvas.width !== Math.round(w * dpr) || drawCanvas.height !== Math.round(h * dpr)) {
+          drawCanvas.width = Math.round(w * dpr);
+          drawCanvas.height = Math.round(h * dpr);
+        }
+
+        drawCtx.save();
+        drawCtx.scale(dpr, dpr);
+        drawCtx.clearRect(0, 0, w, h);
+
+        const tf = getDrawTransform();
+
+        // 오른쪽 비활성 영역(대칭 미리보기 공간) 살짝 음영 처리
         drawCtx.fillStyle = '#f8fafc';
-        drawCtx.fillRect(axisX, 0, width - axisX, height);
+        drawCtx.fillRect(tf.axisX, 0, w - tf.axisX, h);
 
-        // 2) 왼쪽 격자선 그리기 (0.5 단위)
+        // 격자선 그리기 (0.5 단위)
+        const gridStep = 0.5;
         drawCtx.strokeStyle = '#e2e8f0';
         drawCtx.lineWidth = 1;
-        for (let r = 0.5; r <= MAX_RADIUS + 0.01; r += 0.5) {
-          const x = axisX - r * scale;
-          drawCtx.beginPath();
-          drawCtx.moveTo(x, 0);
-          drawCtx.lineTo(x, height);
-          drawCtx.stroke();
+        for (let r = 0; r <= DRAW_WORLD.maxR + 1.5; r += gridStep) {
+          const xL = tf.axisX - r * tf.scale;
+          if (xL >= 0) {
+            drawCtx.beginPath();
+            drawCtx.moveTo(xL, 0);
+            drawCtx.lineTo(xL, h);
+            drawCtx.stroke();
+          }
+          const xR = tf.axisX + r * tf.scale;
+          if (xR <= w) {
+            drawCtx.beginPath();
+            drawCtx.moveTo(xR, 0);
+            drawCtx.lineTo(xR, h);
+            drawCtx.stroke();
+          }
         }
-        for (let y = -2.5; y <= 2.51; y += 0.5) {
-          const py = centerY - y * scale;
-          drawCtx.beginPath();
-          drawCtx.moveTo(0, py);
-          drawCtx.lineTo(axisX, py);
-          drawCtx.stroke();
+        for (let y = -2.5; y <= 2.5; y += gridStep) {
+          const cy = tf.centerY - y * tf.scale;
+          if (cy >= 0 && cy <= h) {
+            drawCtx.beginPath();
+            drawCtx.moveTo(0, cy);
+            drawCtx.lineTo(w, cy);
+            drawCtx.stroke();
+          }
         }
 
-        // x축 기준선 (y=0)
+        // 수평 기준선 (y = 0)
         drawCtx.strokeStyle = '#cbd5e1';
-        drawCtx.lineWidth = 1.2;
+        drawCtx.lineWidth = 1.25;
         drawCtx.beginPath();
-        drawCtx.moveTo(0, centerY);
-        drawCtx.lineTo(width, centerY);
+        drawCtx.moveTo(0, tf.centerY);
+        drawCtx.lineTo(w, tf.centerY);
         drawCtx.stroke();
 
-        // 3) 현재 적용된 도형 (오른쪽 대칭 실루엣 + 왼쪽 본체)
-        if (state.profilePoints.length >= 3) {
-          // 오른쪽 선대칭 미리보기
+        // 현재 확정된 도형 그리기 (작도 중이 아닐 때 진하게, 작도 중일 때 흐리게)
+        if (state.profile.length >= 3) {
+          const isDrafting = state.draftPoints.length > 0;
+          // 오른쪽 거울 대칭 미리보기 (점선)
           drawCtx.save();
           drawCtx.beginPath();
-          state.profilePoints.forEach((p, idx) => {
-            const s = mathToScreen(p.r, p.y, +1);
-            if (idx === 0) drawCtx.moveTo(s.x, s.y);
-            else drawCtx.lineTo(s.x, s.y);
+          state.profile.forEach((p, idx) => {
+            const x = tf.axisX + p.r * tf.scale;
+            const y = tf.centerY - p.y * tf.scale;
+            if (idx === 0) drawCtx.moveTo(x, y);
+            else drawCtx.lineTo(x, y);
           });
           drawCtx.closePath();
-          drawCtx.fillStyle = 'rgba(99, 102, 241, 0.09)';
+          drawCtx.fillStyle = isDrafting ? 'rgba(99, 102, 241, 0.04)' : 'rgba(99, 102, 241, 0.1)';
           drawCtx.fill();
           drawCtx.setLineDash([4, 4]);
-          drawCtx.strokeStyle = 'rgba(99, 102, 241, 0.35)';
+          drawCtx.strokeStyle = isDrafting ? 'rgba(99, 102, 241, 0.2)' : 'rgba(99, 102, 241, 0.45)';
           drawCtx.lineWidth = 1.5;
           drawCtx.stroke();
           drawCtx.restore();
 
-          // 왼쪽 확정 평면도형 (현재 새로 그리는 중이면 약간 흐리게)
-          const isDrafting = state.draftPoints.length > 0;
+          // 왼쪽 실제 회전 평면도형
           drawCtx.save();
           drawCtx.beginPath();
-          state.profilePoints.forEach((p, idx) => {
-            const s = mathToScreen(p.r, p.y, -1);
-            if (idx === 0) drawCtx.moveTo(s.x, s.y);
-            else drawCtx.lineTo(s.x, s.y);
+          state.profile.forEach((p, idx) => {
+            const c = worldToDrawCanvas(p, tf);
+            if (idx === 0) drawCtx.moveTo(c.x, c.y);
+            else drawCtx.lineTo(c.x, c.y);
           });
           drawCtx.closePath();
-          drawCtx.fillStyle = isDrafting ? 'rgba(79, 70, 229, 0.08)' : 'rgba(79, 70, 229, 0.24)';
+          drawCtx.fillStyle = isDrafting ? 'rgba(99, 102, 241, 0.08)' : 'rgba(99, 102, 241, 0.24)';
           drawCtx.fill();
-          drawCtx.strokeStyle = isDrafting ? 'rgba(79, 70, 229, 0.3)' : '#4338ca';
-          drawCtx.lineWidth = 2.2;
+          drawCtx.strokeStyle = isDrafting ? 'rgba(79, 70, 229, 0.3)' : '#4f46e5';
+          drawCtx.lineWidth = 2;
           drawCtx.stroke();
           drawCtx.restore();
         }
 
-        // 4) 회전축 (y축) 빨간 점선
-        drawCtx.save();
-        drawCtx.strokeStyle = '#e11d48';
-        drawCtx.lineWidth = 2.5;
-        drawCtx.setLineDash([7, 5]);
-        drawCtx.beginPath();
-        drawCtx.moveTo(axisX, 6);
-        drawCtx.lineTo(axisX, height - 6);
-        drawCtx.stroke();
-        drawCtx.restore();
-
-        // 5) 현재 그리는 중인 임시 도형(Draft) 표시
+        // 사용자가 현재 찍고 있는 드래프트 도형 그리기
         if (state.draftPoints.length > 0) {
           drawCtx.save();
           drawCtx.beginPath();
           state.draftPoints.forEach((p, idx) => {
-            const s = mathToScreen(p.r, p.y, -1);
-            if (idx === 0) drawCtx.moveTo(s.x, s.y);
-            else drawCtx.lineTo(s.x, s.y);
+            const c = worldToDrawCanvas(p, tf);
+            if (idx === 0) drawCtx.moveTo(c.x, c.y);
+            else drawCtx.lineTo(c.x, c.y);
           });
-          // 점 찍기 모드에서 마우스 따라오는 가이드 선
-          if (state.drawMode === 'polygon' && state.hoverPoint) {
-            const h = mathToScreen(state.hoverPoint.r, state.hoverPoint.y, -1);
-            drawCtx.lineTo(h.x, h.y);
+
+          if (state.drawMode === 'polygon' && state.hoverDrawPt) {
+            const hc = worldToDrawCanvas(state.hoverDrawPt, tf);
+            drawCtx.lineTo(hc.x, hc.y);
           }
+
           drawCtx.strokeStyle = '#059669';
-          drawCtx.lineWidth = 2.5;
+          drawCtx.lineWidth = 2.2;
           drawCtx.stroke();
 
-          // 각 꼭짓점 표시 (점 찍기 모드)
+          // 꼭짓점 표시 (점 찍기 모드)
           if (state.drawMode === 'polygon') {
             state.draftPoints.forEach((p, idx) => {
-              const s = mathToScreen(p.r, p.y, -1);
+              const c = worldToDrawCanvas(p, tf);
               drawCtx.beginPath();
-              drawCtx.arc(s.x, s.y, idx === 0 ? 6 : 4.5, 0, Math.PI * 2);
-              drawCtx.fillStyle = idx === 0 ? '#10b981' : '#ffffff';
+              drawCtx.arc(c.x, c.y, idx === 0 ? 5.5 : 4, 0, Math.PI * 2);
+              drawCtx.fillStyle = idx === 0 ? '#e11d48' : '#10b981';
               drawCtx.fill();
-              drawCtx.strokeStyle = '#047857';
-              drawCtx.lineWidth = 2;
+              drawCtx.strokeStyle = '#ffffff';
+              drawCtx.lineWidth = 1.5;
               drawCtx.stroke();
             });
           }
           drawCtx.restore();
         }
 
-        // 6) 스냅 커서 미리보기 점
-        if (state.hoverPoint && state.drawMode === 'polygon') {
-          const hs = mathToScreen(state.hoverPoint.r, state.hoverPoint.y, -1);
+        // 점 찍기 호버 커서 미리보기
+        if (state.drawMode === 'polygon' && state.hoverDrawPt) {
+          const hc = worldToDrawCanvas(state.hoverDrawPt, tf);
           drawCtx.beginPath();
-          drawCtx.arc(hs.x, hs.y, 4.5, 0, Math.PI * 2);
-          drawCtx.fillStyle = 'rgba(16, 185, 129, 0.55)';
+          drawCtx.arc(hc.x, hc.y, 4.5, 0, Math.PI * 2);
+          drawCtx.fillStyle = 'rgba(16, 185, 129, 0.45)';
           drawCtx.fill();
         }
+
+        // 빨간 점선 회전축 (y축)
+        drawCtx.save();
+        drawCtx.strokeStyle = '#e11d48';
+        drawCtx.lineWidth = 2.2;
+        drawCtx.setLineDash([6, 4]);
+        drawCtx.beginPath();
+        drawCtx.moveTo(tf.axisX, 0);
+        drawCtx.lineTo(tf.axisX, h);
+        drawCtx.stroke();
+        drawCtx.restore();
+
+        drawCtx.restore();
       }
 
-      /* =====================================================================
-       * 7. 2D 단면 정면 미니 뷰어 렌더링
-       * ===================================================================== */
-      let sliceCanvas, sliceCtx;
-
+      // =========================================================================
+      // 7. 2D 단면 정면 미리보기 캔버스
+      // =========================================================================
       function initSlicePreviewCanvas() {
         sliceCanvas = document.getElementById('slicePreviewCanvas');
-        sliceCtx = sliceCanvas.getContext('2d');
-        resizeSlicePreviewCanvas();
-      }
-
-      function resizeSlicePreviewCanvas() {
         if (!sliceCanvas) return;
-        const rect = sliceCanvas.parentElement.getBoundingClientRect();
-        const w = Math.max(180, Math.floor(rect.width));
-        const h = Math.max(130, Math.floor(rect.height));
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        sliceCanvas.width = w * dpr;
-        sliceCanvas.height = h * dpr;
-        sliceCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        sliceCanvas._logicalW = w;
-        sliceCanvas._logicalH = h;
-        renderSlicePreview2D();
+        sliceCtx = sliceCanvas.getContext('2d');
       }
 
-      function renderSlicePreview2D() {
-        if (!sliceCtx || !sliceCanvas._logicalW) return;
-        const w = sliceCanvas._logicalW;
-        const h = sliceCanvas._logicalH;
-        const cx = w / 2;
-        const cy = h / 2;
-        const scale = Math.min(w, h) / 6.4;
+      function renderSlicePreview() {
+        if (!sliceCanvas || !sliceCtx) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = sliceCanvas.clientWidth;
+        const h = sliceCanvas.clientHeight;
+        if (w <= 0 || h <= 0) return;
 
-        sliceCtx.clearRect(0, 0, w, h);
+        if (sliceCanvas.width !== Math.round(w * dpr) || sliceCanvas.height !== Math.round(h * dpr)) {
+          sliceCanvas.width = Math.round(w * dpr);
+          sliceCanvas.height = Math.round(h * dpr);
+        }
 
-        const labelEl = document.getElementById('sliceShapeLabel');
-        const noteEl = document.getElementById('sliceConceptNote');
+        const ctx = sliceCtx;
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, w, h);
 
-        // 자르지 않음 상태
+        const cx = w * 0.5;
+        const cy = h * 0.5;
+        const badge = document.getElementById('slicePreviewBadge');
+
         if (state.sliceMode === 'none') {
-          sliceCtx.fillStyle = '#94a3b8';
-          sliceCtx.font = '600 12px Pretendard, sans-serif';
-          sliceCtx.textAlign = 'center';
-          sliceCtx.fillText('위에서 단면 자르기 방식을 선택해 보세요', cx, cy + 4);
-          if (labelEl) labelEl.textContent = '선택 대기';
-          if (noteEl) {
-            noteEl.innerHTML = '위에서 <strong>[회전축에 수직인 평면]</strong> 또는 <strong>[회전축을 포함한 평면]</strong>을 선택하면 잘린 단면의 모양과 성질을 이곳에서 정면으로 확인할 수 있습니다.';
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '600 12px Pretendard, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('절단 평면을 선택하면 단면이 여기에 나타납니다', cx, cy);
+          if (badge) {
+            badge.textContent = '대기 중';
+            badge.className = 'text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600';
           }
+          ctx.restore();
           return;
         }
 
-        // 배경 십자선
-        sliceCtx.strokeStyle = '#e2e8f0';
-        sliceCtx.lineWidth = 1;
-        sliceCtx.beginPath();
-        sliceCtx.moveTo(0, cy); sliceCtx.lineTo(w, cy);
-        sliceCtx.moveTo(cx, 0); sliceCtx.lineTo(cx, h);
-        sliceCtx.stroke();
+        // 미세 격자 배경
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
+        const stepPx = 20;
+        for (let x = cx % stepPx; x < w; x += stepPx) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+        }
+        for (let y = cy % stepPx; y < h; y += stepPx) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+        }
 
-        // A. 회전축에 수직인 평면 (항상 원 또는 동심원/고리)
+        const scale = Math.min(w, h) * 0.21;
+
         if (state.sliceMode === 'horizontal') {
-          const intervals = computeHorizontalIntervals(state.profilePoints, state.sliceHeight);
-          const angleRad = THREE.MathUtils.degToRad(state.rotAngle);
-          const isFull = state.rotAngle >= 359.5;
+          const intervals = computeHorizontalIntervals(state.profile, state.sliceHeight);
 
           if (intervals.length === 0) {
-            sliceCtx.fillStyle = '#94a3b8';
-            sliceCtx.font = '600 12px Pretendard, sans-serif';
-            sliceCtx.textAlign = 'center';
-            sliceCtx.fillText('이 높이에서는 회전체와 만나지 않습니다', cx, cy + 4);
-            if (labelEl) labelEl.textContent = '단면 없음';
-            return;
-          }
-
-          let hasRing = false;
-          intervals.forEach(([rIn, rOut]) => {
-            if (rIn > 0.05) hasRing = true;
-            sliceCtx.save();
-            sliceCtx.beginPath();
-            if (isFull) {
-              sliceCtx.arc(cx, cy, rOut * scale, 0, Math.PI * 2, false);
-              if (rIn > 0.01) {
-                sliceCtx.arc(cx, cy, rIn * scale, 0, Math.PI * 2, true);
-              }
-            } else {
-              // 부분 회전일 때 부채꼴 형태 반영
-              const startA = Math.PI;
-              const endA = Math.PI - angleRad;
-              sliceCtx.arc(cx, cy, rOut * scale, startA, endA, true);
-              if (rIn > 0.01) {
-                sliceCtx.arc(cx, cy, rIn * scale, endA, startA, false);
-              } else {
-                sliceCtx.lineTo(cx, cy);
-              }
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '600 12px Pretendard, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('현재 높이(y)에서는 도형과 만나지 않습니다', cx, cy);
+            if (badge) {
+              badge.textContent = '단면 없음';
+              badge.className = 'text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600';
             }
-            sliceCtx.closePath();
-            sliceCtx.fillStyle = 'rgba(244, 63, 94, 0.32)';
-            sliceCtx.fill('evenodd');
-            sliceCtx.strokeStyle = '#e11d48';
-            sliceCtx.lineWidth = 2.2;
-            sliceCtx.stroke();
-            sliceCtx.restore();
-          });
+          } else {
+            // 동심원(원판 또는 고리) 채우기 (evenodd 규칙 활용)
+            intervals.forEach(([rIn, rOut]) => {
+              ctx.beginPath();
+              ctx.arc(cx, cy, rOut * scale, 0, Math.PI * 2, false);
+              if (rIn > 0.01) {
+                ctx.arc(cx, cy, rIn * scale, 0, Math.PI * 2, true);
+              }
+              ctx.fillStyle = 'rgba(244, 63, 94, 0.35)';
+              ctx.fill('evenodd');
 
-          // 중심점 (회전축 통과 지점)
-          sliceCtx.beginPath();
-          sliceCtx.arc(cx, cy, 3.5, 0, Math.PI * 2);
-          sliceCtx.fillStyle = '#be123c';
-          sliceCtx.fill();
+              // 바깥원·안쪽원 테두리
+              ctx.beginPath();
+              ctx.arc(cx, cy, rOut * scale, 0, Math.PI * 2);
+              ctx.strokeStyle = '#e11d48';
+              ctx.lineWidth = 2;
+              ctx.stroke();
 
-          if (labelEl) labelEl.textContent = hasRing ? '고리 모양 (동심원)' : '원 (Circle)';
-          if (noteEl) {
-            noteEl.innerHTML = hasRing
-              ? '<strong>💡 발견:</strong> 회전축에서 떨어져 속이 빈 부분은 <strong>고리 모양(동심원)</strong>의 단면이 나타납니다. 높이를 움직여 원의 크기 변화를 관찰해 보세요!'
-              : '<strong>💡 핵심 성질:</strong> 회전체를 <strong>회전축에 수직인 평면</strong>으로 자른 단면의 경계는 <strong>항상 원</strong>이 됩니다! (원기둥은 크기가 모두 같고, 원뿔·구는 높이에 따라 원의 크기가 달라집니다.)';
-          }
-        }
-
-        // B. 회전축을 포함한 평면 (항상 회전축 기준 선대칭도형)
-        if (state.sliceMode === 'axial') {
-          const pts = state.profilePoints;
-          if (pts.length < 3) return;
-
-          // 왼쪽(원래 도형) & 오른쪽(선대칭 도형) 그리기
-          [-1, +1].forEach((side) => {
-            sliceCtx.save();
-            sliceCtx.beginPath();
-            pts.forEach((p, idx) => {
-              const x = cx + side * p.r * scale;
-              const y = cy - p.y * scale;
-              if (idx === 0) sliceCtx.moveTo(x, y);
-              else sliceCtx.lineTo(x, y);
+              if (rIn > 0.01) {
+                ctx.beginPath();
+                ctx.arc(cx, cy, rIn * scale, 0, Math.PI * 2);
+                ctx.strokeStyle = '#be123c';
+                ctx.lineWidth = 1.8;
+                ctx.stroke();
+              }
             });
-            sliceCtx.closePath();
-            sliceCtx.fillStyle = side === -1 ? 'rgba(244, 63, 94, 0.36)' : 'rgba(244, 63, 94, 0.24)';
-            sliceCtx.fill();
-            sliceCtx.strokeStyle = '#e11d48';
-            sliceCtx.lineWidth = 2.2;
-            sliceCtx.stroke();
-            sliceCtx.restore();
+
+            // 회전축 중심점 표시
+            ctx.fillStyle = '#e11d48';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 3, 0, Math.PI * 2);
+            ctx.fill();
+
+            const hasHole = intervals.some(([rIn]) => rIn > 0.02);
+            if (badge) {
+              badge.textContent = hasHole ? '동심원 (속 빈 원)' : '원';
+              badge.className = 'text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700';
+            }
+          }
+        } else if (state.sliceMode === 'axial') {
+          // 선대칭도형 (왼쪽 + 오른쪽 거울 대칭)
+          const pts = state.profile;
+          [-1, 1].forEach((sign) => {
+            ctx.beginPath();
+            pts.forEach((p, idx) => {
+              const x = cx + sign * p.r * scale;
+              const y = cy - p.y * scale;
+              if (idx === 0) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            });
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(244, 63, 94, 0.35)';
+            ctx.fill();
+            ctx.strokeStyle = '#e11d48';
+            ctx.lineWidth = 2;
+            ctx.stroke();
           });
 
-          // 가운데 대칭축(회전축) 점선
-          sliceCtx.save();
-          sliceCtx.strokeStyle = '#9f1239';
-          sliceCtx.lineWidth = 1.8;
-          sliceCtx.setLineDash([5, 4]);
-          sliceCtx.beginPath();
-          sliceCtx.moveTo(cx, 10);
-          sliceCtx.lineTo(cx, h - 10);
-          sliceCtx.stroke();
-          sliceCtx.restore();
+          // 대칭축(회전축) 점선 표시
+          ctx.save();
+          ctx.setLineDash([5, 4]);
+          ctx.strokeStyle = '#be123c';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(cx, 8);
+          ctx.lineTo(cx, h - 8);
+          ctx.stroke();
+          ctx.restore();
 
-          if (labelEl) labelEl.textContent = '선대칭도형 (모두 합동)';
-          if (noteEl) {
-            noteEl.innerHTML = '<strong>💡 핵심 성질:</strong> 회전체를 <strong>회전축을 포함한 평면</strong>으로 자르면 <strong>모두 합동</strong>이며, 회전축을 대칭축으로 하는 <strong>선대칭도형</strong>이 됩니다. 절단 각도를 돌려도 단면 모양이 변하지 않는지 확인해 보세요!';
+          if (badge) {
+            badge.textContent = '선대칭도형 (모두 합동)';
+            badge.className = 'text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700';
           }
         }
+
+        ctx.restore();
       }
 
-      /* =====================================================================
-       * 8. UI 상태 동기화 및 이벤트 바인딩
-       * ===================================================================== */
+      // =========================================================================
+      // 8. UI 상태 동기화 및 컨트롤 함수
+      // =========================================================================
 
-      function loadPreset(presetKey) {
-        const preset = PRESETS[presetKey];
+      function loadPreset(key) {
+        const preset = PRESETS[key];
         if (!preset) return;
-        state.currentPresetKey = presetKey;
-        state.currentShapeName = preset.name;
-        state.profilePoints = normalizePolygon(preset.build());
+        state.presetKey = key;
+        state.shapeLabel = preset.label;
+        state.profile = normalizeProfile(preset.build());
         state.draftPoints = [];
 
-        updatePresetButtonHighlight();
-        syncSliceHeightRange();
-        updateShapeBadges();
-        rebuild3DSolid();
-        renderDrawCanvas();
-      }
+        document.getElementById('stageShapeName').textContent = state.shapeLabel;
 
-      function updatePresetButtonHighlight() {
+        // 프리셋 버튼 활성화 스타일
         document.querySelectorAll('.preset-btn').forEach((btn) => {
-          const isSelected = btn.dataset.preset === state.currentPresetKey;
-          btn.classList.toggle('bg-indigo-50', isSelected);
-          btn.classList.toggle('border-indigo-400', isSelected);
-          btn.classList.toggle('text-indigo-800', isSelected);
-          btn.classList.toggle('shadow-xs', isSelected);
-          btn.classList.toggle('bg-white', !isSelected);
-          btn.classList.toggle('border-slate-200', !isSelected);
-          btn.classList.toggle('text-slate-700', !isSelected);
+          const active = btn.dataset.preset === key;
+          btn.classList.toggle('bg-indigo-50', active);
+          btn.classList.toggle('border-indigo-400', active);
+          btn.classList.toggle('text-indigo-800', active);
+          btn.classList.toggle('shadow-sm', active);
+          btn.classList.toggle('bg-white', !active);
+          btn.classList.toggle('border-slate-200', !active);
+          btn.classList.toggle('text-slate-700', !active);
         });
-      }
 
-      function syncSliceHeightRange() {
-        const stats = getProfileStats(state.profilePoints);
-        const slider = document.getElementById('sliderSliceHeight');
-        const minH = Math.max(-2.8, Math.floor((stats.minY - 0.1) * 20) / 20);
-        const maxH = Math.min(2.8, Math.ceil((stats.maxY + 0.1) * 20) / 20);
-        slider.min = minH;
-        slider.max = maxH;
-        state.sliceHeight = Math.max(minH, Math.min(maxH, (stats.minY + stats.maxY) / 2));
-        slider.value = state.sliceHeight.toFixed(2);
-        document.getElementById('sliceHeightDisplay').textContent = `y = ${state.sliceHeight.toFixed(2)}`;
-      }
-
-      function updateShapeBadges() {
-        const stats = getProfileStats(state.profilePoints);
-        const badge = document.getElementById('hollowStatusBadge');
-        if (badge) {
-          if (stats.hasHollowSpace) {
-            badge.textContent = '✨ 내부 빈 공간 있음';
-            badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-300';
-          } else {
-            badge.textContent = '회전축에 붙음';
-            badge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200';
-          }
+        // 수직 단면 높이를 도형 중심으로 리셋
+        state.sliceHeight = 0;
+        const hSlider = document.getElementById('sliceHeightSlider');
+        if (hSlider) {
+          hSlider.value = 0;
+          document.getElementById('sliceHeightLabel').textContent = 'y = 0.0';
         }
-        document.getElementById('stageShapeName').textContent = state.currentShapeName;
-        updateStageStatusPill();
+
+        renderDrawCanvas();
+        rebuild3DScene();
+      }
+
+      function updateHollowBadge() {
+        const badge = document.getElementById('hollowStatusBadge');
+        if (!badge || state.profile.length < 3) return;
+        const bounds = getProfileBounds(state.profile);
+        if (bounds.minR > 0.06) {
+          badge.textContent = '내부 빈 공간 있음';
+          badge.className = 'text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200';
+        } else {
+          badge.textContent = '회전축에 붙음';
+          badge.className = 'text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200';
+        }
       }
 
       function updateStageStatusPill() {
@@ -1879,228 +1837,259 @@
         if (!pill) return;
         if (state.sliceMode === 'horizontal') {
           pill.textContent = `수직 단면 (y=${state.sliceHeight.toFixed(1)})`;
-          pill.className = 'bg-rose-50/95 backdrop-blur-md px-2.5 py-1.5 rounded-xl border border-rose-200 shadow-xs text-xs font-bold text-rose-700 tabular-nums';
+          pill.className = 'bg-rose-50/95 backdrop-blur-md px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg sm:rounded-xl border border-rose-200 shadow-sm text-[11px] sm:text-xs font-bold text-rose-700 tabular-nums';
         } else if (state.sliceMode === 'axial') {
           pill.textContent = `축 포함 단면 (${state.sliceAngle}°)`;
-          pill.className = 'bg-rose-50/95 backdrop-blur-md px-2.5 py-1.5 rounded-xl border border-rose-200 shadow-xs text-xs font-bold text-rose-700 tabular-nums';
+          pill.className = 'bg-rose-50/95 backdrop-blur-md px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg sm:rounded-xl border border-rose-200 shadow-sm text-[11px] sm:text-xs font-bold text-rose-700 tabular-nums';
         } else {
           pill.textContent = `회전 ${Math.round(state.rotAngle)}°`;
-          pill.className = 'bg-white/90 backdrop-blur-md px-2.5 py-1.5 rounded-xl border border-slate-200/80 shadow-xs text-xs font-semibold text-indigo-700 tabular-nums';
+          pill.className = 'hidden sm:block bg-white/90 backdrop-blur-md px-2.5 py-1.5 rounded-xl border border-slate-200/80 shadow-sm text-xs font-semibold text-indigo-700 tabular-nums';
         }
       }
 
       function setRotationAngle(angleDeg) {
         state.rotAngle = Math.max(0, Math.min(360, angleDeg));
         const rounded = Math.round(state.rotAngle);
-        document.getElementById('sliderRotAngle').value = rounded;
-        document.getElementById('rotAngleDisplay').textContent = `${rounded}°`;
+        document.getElementById('rotSlider').value = rounded;
+        document.getElementById('rotAngleLabel').textContent = `${rounded}°`;
         document.getElementById('miniRotSlider').value = rounded;
         document.getElementById('miniRotLabel').textContent = `${rounded}°`;
-        updateStageStatusPill();
-        rebuild3DSolid();
+        rebuild3DScene();
       }
 
-      function togglePlayAnimation() {
+      function togglePlayRotation() {
         state.isPlaying = !state.isPlaying;
         if (state.isPlaying && state.rotAngle >= 359) {
           state.rotAngle = 0;
         }
-        updatePlayButtonsUI();
+        syncPlayButtonUI();
       }
 
-      function updatePlayButtonsUI() {
-        const playSvg = '<path d="M8 5v14l11-7z"/>';
-        const pauseSvg = '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>';
-        document.getElementById('playIcon').innerHTML = state.isPlaying ? pauseSvg : playSvg;
-        document.getElementById('miniPlayIcon').innerHTML = state.isPlaying ? pauseSvg : playSvg;
-        document.getElementById('playBtnText').textContent = state.isPlaying ? '일시 정지' : '회전 애니메이션';
+      function syncPlayButtonUI() {
+        const playIcon = document.getElementById('playRotIcon');
+        const playText = document.getElementById('playRotText');
+        const miniIcon = document.getElementById('miniPlayIcon');
+        if (state.isPlaying) {
+          if (playIcon) playIcon.textContent = '⏸';
+          if (playText) playText.textContent = '회전 일시정지';
+          if (miniIcon) miniIcon.innerHTML = '<rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/>';
+        } else {
+          if (playIcon) playIcon.textContent = '▶';
+          if (playText) playText.textContent = '360° 회전 애니메이션 재생';
+          if (miniIcon) miniIcon.innerHTML = '<path d="M8 5v14l11-7z"/>';
+        }
+      }
+
+      function setActiveTab(tabKey) {
+        state.activeTab = tabKey;
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          const active = btn.dataset.tab === tabKey;
+          btn.classList.toggle('bg-white', active);
+          btn.classList.toggle('text-indigo-700', active);
+          btn.classList.toggle('font-bold', active);
+          btn.classList.toggle('shadow-sm', active);
+          btn.classList.toggle('text-slate-600', !active);
+          btn.classList.toggle('font-semibold', !active);
+          const num = btn.querySelector('.tab-num');
+          if (num) {
+            num.classList.toggle('bg-indigo-600', active);
+            num.classList.toggle('text-white', active);
+            num.classList.toggle('bg-slate-300', !active);
+            num.classList.toggle('text-slate-700', !active);
+          }
+        });
+
+        document.querySelectorAll('.tab-panel').forEach((panel) => {
+          panel.classList.toggle('hidden', panel.id !== `panel-${tabKey}`);
+        });
+
+        // 숨겨져 있던 캔버스 재렌더링
+        requestAnimationFrame(() => {
+          if (tabKey === 'shape') renderDrawCanvas();
+          if (tabKey === 'slice') renderSlicePreview();
+        });
+      }
+
+      function setDrawMode(mode) {
+        state.drawMode = mode;
+        state.draftPoints = [];
+        state.isFreehandDrawing = false;
+
+        document.querySelectorAll('.draw-mode-btn').forEach((btn) => {
+          const active = btn.dataset.drawMode === mode;
+          btn.classList.toggle('bg-white', active);
+          btn.classList.toggle('text-indigo-700', active);
+          btn.classList.toggle('font-bold', active);
+          btn.classList.toggle('shadow-sm', active);
+          btn.classList.toggle('text-slate-600', !active);
+          btn.classList.toggle('font-semibold', !active);
+        });
+
+        const hint = document.getElementById('drawHintText');
+        if (hint) {
+          hint.innerHTML = mode === 'polygon'
+            ? '회전축 왼쪽에 점을 3개 이상 찍고 <strong>첫 점</strong>을 다시 누르거나 <strong>회전체 만들기</strong>를 누르세요. 축에서 떨어뜨려 그리면 내부에 빈 공간이 생깁니다.'
+            : '회전축 왼쪽에서 마우스나 손가락을 떼지 않고 <strong>자유롭게 한 바퀴 그려</strong> 보세요. 손을 떼면 자동으로 닫힌 회전체가 만들어집니다.';
+        }
+        renderDrawCanvas();
       }
 
       function setSliceMode(mode) {
         state.sliceMode = mode;
 
-        // 단면 관찰을 위해 자르기 모드 진입 시 회전 각도가 360도 미만이면 완성된 입체(360도)로 자동 설정
-        if (mode !== 'none' && state.rotAngle < 359) {
+        // 단면을 자를 때 회전각이 너무 작으면 자동으로 360° 완성
+        if (mode !== 'none' && state.rotAngle < 350) {
           state.isPlaying = false;
-          updatePlayButtonsUI();
+          syncPlayButtonUI();
           setRotationAngle(360);
         }
 
-        // 버튼 활성 상태 업데이트
         document.querySelectorAll('.slice-mode-btn').forEach((btn) => {
-          const active = btn.dataset.slice === mode;
-          btn.classList.toggle('bg-rose-50', active);
-          btn.classList.toggle('border-rose-400', active);
-          btn.classList.toggle('text-rose-800', active);
-          btn.classList.toggle('font-bold', active);
-          btn.classList.toggle('bg-white', !active);
-          btn.classList.toggle('border-slate-200', !active);
-          btn.classList.toggle('text-slate-700', !active);
+          const active = btn.dataset.sliceMode === mode;
+          if (mode === 'none') {
+            btn.className = active
+              ? 'slice-mode-btn py-2 px-1.5 rounded-xl border text-xs font-bold bg-indigo-50 border-indigo-400 text-indigo-800 transition-all'
+              : 'slice-mode-btn py-2 px-1.5 rounded-xl border text-xs font-semibold bg-white border-slate-200 text-slate-700 hover:bg-rose-50 transition-all';
+          } else {
+            btn.className = active
+              ? 'slice-mode-btn py-2 px-1.5 rounded-xl border text-xs font-bold bg-rose-50 border-rose-400 text-rose-800 transition-all'
+              : 'slice-mode-btn py-2 px-1.5 rounded-xl border text-xs font-semibold bg-white border-slate-200 text-slate-700 hover:bg-rose-50 transition-all';
+          }
         });
 
-        document.getElementById('ctrl-horizontal').classList.toggle('hidden', mode !== 'horizontal');
-        document.getElementById('ctrl-axial').classList.toggle('hidden', mode !== 'axial');
+        document.getElementById('sliceHorizontalControls').classList.toggle('hidden', mode !== 'horizontal');
+        document.getElementById('sliceAxialControls').classList.toggle('hidden', mode !== 'axial');
 
-        // 단면이 잘 보이도록 카메라 각도 부드럽게 유도
+        const titleEl = document.getElementById('sliceConceptTitle');
+        const textEl = document.getElementById('sliceConceptText');
         if (mode === 'horizontal') {
-          camCtrl.targetPhi = 0.92;
+          titleEl.textContent = '회전축에 수직인 평면으로 자른 단면';
+          textEl.innerHTML = '어느 높이에서 잘라도 단면의 경계는 항상 <strong>원</strong>입니다! 내부에 빈 공간이 있는 회전체는 크기가 다른 <strong>동심원(고리)</strong> 모양이 나타납니다.';
         } else if (mode === 'axial') {
-          camCtrl.targetTheta = 0.25;
-          camCtrl.targetPhi = 1.38;
+          titleEl.textContent = '회전축을 포함한 평면으로 자른 단면';
+          textEl.innerHTML = '어느 각도에서 잘라도 단면은 모두 <strong>합동</strong>이며, 회전축을 대칭축으로 하는 <strong>선대칭도형</strong>입니다. 단면의 절반이 원래 평면도형과 같습니다.';
+        } else {
+          titleEl.textContent = '회전체의 단면 성질 탐구';
+          textEl.innerHTML = '위에서 <strong>축에 수직</strong> 또는 <strong>회전축 포함</strong> 버튼을 눌러 단면을 잘라 보세요. 단면이 어떤 도형인지 3D와 2D에서 동시에 확인할 수 있습니다.';
         }
 
-        updateStageStatusPill();
-        rebuild3DSolid();
-      }
-
-      function togglePoeMode(forceVal) {
-        state.poeHidden = typeof forceVal === 'boolean' ? forceVal : !state.poeHidden;
-        document.getElementById('poeOverlay').classList.toggle('hidden', !state.poeHidden);
-        document.getElementById('poeToggleText').textContent = state.poeHidden ? '3D 결과 보기' : '예상하기(3D 숨김)';
+        rebuild3DScene();
       }
 
       /** 3D 표현 방식 전환 (입체 면 / 면+와이어 / 와이어프레임 전용) */
       function setRenderMode(mode) {
         state.renderMode = mode;
         document.querySelectorAll('.render-mode-btn').forEach((btn) => {
-          const isActive = btn.dataset.renderMode === mode;
-          const isStageBtn = btn.closest('#stageSection') !== null;
-
-          btn.classList.toggle('font-bold', isActive);
-          btn.classList.toggle('font-semibold', !isActive);
-          btn.classList.toggle('text-indigo-700', isActive);
-          btn.classList.toggle('text-slate-600', !isActive);
+          const active = btn.dataset.renderMode === mode;
+          const isStageBtn = Boolean(btn.closest('#stageSection'));
 
           if (isStageBtn) {
-            btn.classList.toggle('bg-indigo-50', isActive);
-            btn.classList.toggle('hover:bg-indigo-100', isActive);
-            btn.classList.toggle('hover:bg-slate-100', !isActive);
+            btn.classList.toggle('bg-indigo-50', active);
+            btn.classList.toggle('text-indigo-700', active);
+            btn.classList.toggle('font-bold', active);
+            btn.classList.toggle('text-slate-600', !active);
+            btn.classList.toggle('font-semibold', !active);
           } else {
-            btn.classList.toggle('bg-white', isActive);
-            btn.classList.toggle('shadow-xs', isActive);
+            btn.classList.toggle('bg-indigo-50', active);
+            btn.classList.toggle('border-indigo-400', active);
+            btn.classList.toggle('text-indigo-800', active);
+            btn.classList.toggle('font-bold', active);
+            btn.classList.toggle('bg-white', !active);
+            btn.classList.toggle('border-slate-200', !active);
+            btn.classList.toggle('text-slate-700', !active);
+            btn.classList.toggle('font-semibold', !active);
           }
         });
-        rebuild3DSolid();
+        rebuild3DScene();
       }
 
-      /** 탭 전환 처리 */
-      function setActiveTab(tabName) {
-        state.activeTab = tabName;
-
-        document.querySelectorAll('.tab-btn').forEach((btn) => {
-          const isActive = btn.dataset.tab === tabName;
-          const badge = btn.querySelector('span:first-child');
-
-          btn.classList.toggle('active', isActive);
-          btn.classList.toggle('bg-white', isActive);
-          btn.classList.toggle('text-indigo-700', isActive);
-          btn.classList.toggle('font-bold', isActive);
-          btn.classList.toggle('shadow-sm', isActive);
-
-          btn.classList.toggle('text-slate-600', !isActive);
-          btn.classList.toggle('font-semibold', !isActive);
-
-          if (badge) {
-            badge.classList.toggle('bg-indigo-600', isActive);
-            badge.classList.toggle('text-white', isActive);
-            badge.classList.toggle('bg-slate-300', !isActive);
-            badge.classList.toggle('text-slate-700', !isActive);
-          }
-        });
-
-        document.querySelectorAll('.tab-panel').forEach((panel) => {
-          panel.classList.toggle('hidden', panel.id !== `panel-${tabName}`);
-        });
-
-        // 숨겨져 있던 2D 캔버스가 표시될 때 크기 재계산
-        if (tabName === 'shape') {
-          requestAnimationFrame(resizeDrawCanvas);
-        } else if (tabName === 'slice') {
-          requestAnimationFrame(resizeSlicePreviewCanvas);
-        }
-      }
-
-      /** 카메라 시점 프리셋 전환 (입체 / 정면 / 위) */
       function setCameraPreset(preset) {
         if (preset === 'iso') {
-          camCtrl.targetTheta = 0.52;
-          camCtrl.targetPhi = 1.18;
-          camCtrl.targetRadius = 9.2;
+          camState.targetTheta = 0.55;
+          camState.targetPhi = 1.15;
+          camState.targetRadius = 7.4;
         } else if (preset === 'front') {
-          camCtrl.targetTheta = 0.0;
-          camCtrl.targetPhi = Math.PI / 2;
-          camCtrl.targetRadius = 9.0;
+          camState.targetTheta = 0.0;
+          camState.targetPhi = Math.PI / 2;
+          camState.targetRadius = 7.2;
         } else if (preset === 'top') {
-          camCtrl.targetTheta = 0.0;
-          camCtrl.targetPhi = 0.1;
-          camCtrl.targetRadius = 9.2;
+          camState.targetTheta = 0.0;
+          camState.targetPhi = 0.1;
+          camState.targetRadius = 7.6;
         }
 
         document.querySelectorAll('.cam-preset-btn').forEach((btn) => {
           const active = btn.dataset.cam === preset;
-          btn.classList.toggle('text-indigo-700', active);
           btn.classList.toggle('bg-indigo-50', active);
-          btn.classList.toggle('hover:bg-indigo-100', active);
+          btn.classList.toggle('text-indigo-700', active);
           btn.classList.toggle('text-slate-600', !active);
-          btn.classList.toggle('hover:bg-slate-100', !active);
         });
       }
 
-      /** 2D 그리기 모드 전환 (점 찍기 / 자유선) */
-      function setDrawMode(mode) {
-        state.drawMode = mode;
-        state.draftPoints = [];
-        state.isFreehandDrawing = false;
-
-        const btnPoly = document.getElementById('modePolygon');
-        const btnFree = document.getElementById('modeFreehand');
-        const guide = document.getElementById('drawGuideText');
-
-        const isPoly = mode === 'polygon';
-        btnPoly.className = isPoly
-          ? 'px-2.5 py-1 rounded-md bg-white text-indigo-700 shadow-xs transition-all'
-          : 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition-all';
-        btnFree.className = !isPoly
-          ? 'px-2.5 py-1 rounded-md bg-white text-indigo-700 shadow-xs transition-all'
-          : 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition-all';
-
-        if (guide) {
-          guide.innerHTML = isPoly
-            ? '💡 격자점을 차례로 클릭하고 첫 점(초록 점)을 다시 누르거나 <strong>[도형 완성]</strong>을 누르면 3D 회전체가 만들어집니다. 회전축에서 띄워 그리면 속이 빈 공간이 생깁니다!'
-            : '✏️ 회전축 왼쪽 공간에서 <strong>마우스나 손가락으로 쭉 드래그</strong>해 닫힌 모양을 그리면 손을 뗄 때 자동으로 3D 회전체가 만들어집니다!';
+      function togglePoeMode(forceVal) {
+        state.poeHidden = typeof forceVal === 'boolean' ? forceVal : !state.poeHidden;
+        document.getElementById('poeOverlay').classList.toggle('hidden', !state.poeHidden);
+        document.getElementById('poeToggleText').textContent = state.poeHidden ? '3D 결과 보기' : '예상하기(3D 숨김)';
+        const mobilePoeText = document.getElementById('poeToggleTextMobile');
+        if (mobilePoeText) {
+          mobilePoeText.textContent = state.poeHidden ? '3D 보기' : '3D 숨김';
         }
-        renderDrawCanvas();
       }
 
-      /** 모든 UI 컨트롤 이벤트 바인딩 */
+      /** 모바일 세로 화면 상하 분할 비율 전환 (3D 크게 / 분할 / 도구 크게) */
+      function setMobileSplitMode(mode) {
+        const stage = document.getElementById('stageSection');
+        if (!stage) return;
+
+        const sizeMap = {
+          stage: ['h-[56dvh]', 'min-h-[250px]', 'max-h-[480px]'],
+          balanced: ['h-[38dvh]', 'min-h-[200px]', 'max-h-[340px]'],
+          panel: ['h-[24dvh]', 'min-h-[145px]', 'max-h-[220px]']
+        };
+
+        Object.values(sizeMap).flat().forEach((cls) => stage.classList.remove(cls));
+        (sizeMap[mode] || sizeMap.balanced).forEach((cls) => stage.classList.add(cls));
+
+        document.querySelectorAll('.mobile-split-btn').forEach((btn) => {
+          const active = btn.dataset.split === mode;
+          btn.classList.toggle('bg-indigo-50', active);
+          btn.classList.toggle('text-indigo-700', active);
+          btn.classList.toggle('font-bold', active);
+          btn.classList.toggle('text-slate-600', !active);
+          btn.classList.toggle('font-semibold', !active);
+        });
+
+        requestAnimationFrame(handleResize);
+        setTimeout(handleResize, 230);
+      }
+
+      // =========================================================================
+      // 9. UI 이벤트 바인딩 및 리사이즈 / 애니메이션 루프
+      // =========================================================================
       function bindUIEvents() {
         // 상단 헤더 버튼
         document.getElementById('btnPoeToggle').addEventListener('click', () => togglePoeMode());
         document.getElementById('btnPoeReveal').addEventListener('click', () => togglePoeMode(false));
-        document.getElementById('btnResetCamera').addEventListener('click', () => {
-          setCameraPreset('iso');
-          showToast('3D 시점을 기본 입체 각도로 초기화했습니다.');
-        });
+        document.getElementById('btnResetCamera').addEventListener('click', () => setCameraPreset('iso'));
 
-        // 3단계 탭 버튼
+        // 3단계 탭 전환
         document.querySelectorAll('.tab-btn').forEach((btn) => {
           btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
         });
 
-        // 기본 도형 프리셋 버튼
+        // 기본 도형 프리셋
         document.querySelectorAll('.preset-btn').forEach((btn) => {
           btn.addEventListener('click', () => loadPreset(btn.dataset.preset));
         });
 
-        // 2D 작도 도구 버튼
-        document.getElementById('modePolygon').addEventListener('click', () => setDrawMode('polygon'));
-        document.getElementById('modeFreehand').addEventListener('click', () => setDrawMode('freehand'));
-
+        // 2D 그리기 모드 및 도구
+        document.querySelectorAll('.draw-mode-btn').forEach((btn) => {
+          btn.addEventListener('click', () => setDrawMode(btn.dataset.drawMode));
+        });
         document.getElementById('chkGridSnap').addEventListener('change', (e) => {
           state.gridSnap = e.target.checked;
         });
-
-        document.getElementById('btnDrawUndo').addEventListener('click', () => {
+        document.getElementById('btnUndoDraw').addEventListener('click', () => {
           if (state.draftPoints.length > 0) {
             state.draftPoints.pop();
             renderDrawCanvas();
@@ -2108,57 +2097,76 @@
             showToast('되돌릴 점이 없습니다.');
           }
         });
-
-        document.getElementById('btnDrawClose').addEventListener('click', () => {
-          finalizeCustomShape();
-        });
-
-        document.getElementById('btnDrawClear').addEventListener('click', () => {
+        document.getElementById('btnClearDraw').addEventListener('click', () => {
           state.draftPoints = [];
           renderDrawCanvas();
-          showToast('그리던 선을 비웠습니다. 새로 그려 보세요.');
+          showToast('회전축 왼쪽에 새 평면도형을 그려 보세요.');
         });
+        document.getElementById('btnFinishDraw').addEventListener('click', commitDraftProfile);
 
-        // 회전 각도 슬라이더 (탭2 & 3D 무대 하단 미니 바 동기화)
-        const onAngleSliderInput = (e) => {
-          if (state.isPlaying) {
-            state.isPlaying = false;
-            updatePlayButtonsUI();
-          }
+        // 회전 각도 슬라이더 (탭2 & 3D 하단 미니바 동기화)
+        document.getElementById('rotSlider').addEventListener('input', (e) => {
+          state.isPlaying = false;
+          syncPlayButtonUI();
           setRotationAngle(Number(e.target.value));
-        };
-        document.getElementById('sliderRotAngle').addEventListener('input', onAngleSliderInput);
-        document.getElementById('miniRotSlider').addEventListener('input', onAngleSliderInput);
+        });
+        document.getElementById('miniRotSlider').addEventListener('input', (e) => {
+          state.isPlaying = false;
+          syncPlayButtonUI();
+          setRotationAngle(Number(e.target.value));
+        });
+        document.getElementById('btnPlayRot').addEventListener('click', togglePlayRotation);
+        document.getElementById('btnMiniPlay').addEventListener('click', togglePlayRotation);
 
-        // 회전 애니메이션 재생/정지 버튼
-        document.getElementById('btnPlayRotate').addEventListener('click', togglePlayAnimation);
-        document.getElementById('btnMiniPlay').addEventListener('click', togglePlayAnimation);
-
-        // 주요 각도 퀵 버튼 (0, 90, 180, 270, 360)
         document.querySelectorAll('.quick-angle-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
             state.isPlaying = false;
-            updatePlayButtonsUI();
+            syncPlayButtonUI();
             setRotationAngle(Number(btn.dataset.angle));
           });
         });
 
-        // 투명도 및 내부 관찰 옵션
-        document.getElementById('sliderOpacity').addEventListener('input', (e) => {
+        // 투명도 및 내부 관찰 토글
+        document.getElementById('opacitySlider').addEventListener('input', (e) => {
           const val = Number(e.target.value);
           state.opacity = val / 100;
-          document.getElementById('opacityDisplay').textContent = `${val}%`;
-          rebuild3DSolid();
+          document.getElementById('opacityLabel').textContent = `${val}%`;
+          rebuild3DScene();
+        });
+        document.getElementById('chkInnerColor').addEventListener('change', (e) => {
+          state.distinctInnerColor = e.target.checked;
+          rebuild3DScene();
+        });
+        document.getElementById('chkShowProfile').addEventListener('change', (e) => {
+          state.showProfile = e.target.checked;
+          rebuild3DScene();
+        });
+        document.getElementById('chkShowAxis').addEventListener('change', (e) => {
+          state.showAxis = e.target.checked;
+          rebuild3DScene();
         });
 
-        document.getElementById('chkShowBaseProfile').addEventListener('change', (e) => {
-          state.showBaseProfile = e.target.checked;
-          rebuild3DSolid();
+        // 단면 자르기 컨트롤
+        document.querySelectorAll('.slice-mode-btn').forEach((btn) => {
+          btn.addEventListener('click', () => setSliceMode(btn.dataset.sliceMode));
         });
-
-        document.getElementById('chkHighlightInterior').addEventListener('change', (e) => {
-          state.highlightInterior = e.target.checked;
-          rebuild3DSolid();
+        document.getElementById('sliceHeightSlider').addEventListener('input', (e) => {
+          state.sliceHeight = Number(e.target.value);
+          document.getElementById('sliceHeightLabel').textContent = `y = ${state.sliceHeight.toFixed(1)}`;
+          rebuild3DScene();
+        });
+        document.getElementById('sliceAngleSlider').addEventListener('input', (e) => {
+          state.sliceAngle = Number(e.target.value);
+          document.getElementById('sliceAngleLabel').textContent = `${state.sliceAngle}°`;
+          rebuild3DScene();
+        });
+        document.getElementById('chkShowGhost').addEventListener('change', (e) => {
+          state.showGhost = e.target.checked;
+          rebuild3DScene();
+        });
+        document.getElementById('chkShowCutPlane').addEventListener('change', (e) => {
+          state.showCutPlane = e.target.checked;
+          rebuild3DScene();
         });
 
         // 3D 보기 방식 (입체 면 / 면+와이어 / 와이어프레임)
@@ -2166,92 +2174,58 @@
           btn.addEventListener('click', () => setRenderMode(btn.dataset.renderMode));
         });
 
+        // 모바일 상하 화면 비율 전환 버튼
+        document.querySelectorAll('.mobile-split-btn').forEach((btn) => {
+          btn.addEventListener('click', () => setMobileSplitMode(btn.dataset.split));
+        });
+
         // 카메라 프리셋 버튼 (입체 / 정면 / 위)
         document.querySelectorAll('.cam-preset-btn').forEach((btn) => {
           btn.addEventListener('click', () => setCameraPreset(btn.dataset.cam));
         });
-
-        // 단면 자르기 방식 버튼
-        document.querySelectorAll('.slice-mode-btn').forEach((btn) => {
-          btn.addEventListener('click', () => setSliceMode(btn.dataset.slice));
-        });
-
-        // 수직 단면 높이 슬라이더
-        document.getElementById('sliderSliceHeight').addEventListener('input', (e) => {
-          state.sliceHeight = parseFloat(e.target.value);
-          document.getElementById('sliceHeightDisplay').textContent = `y = ${state.sliceHeight.toFixed(2)}`;
-          updateStageStatusPill();
-          rebuild3DSolid();
-        });
-
-        // 축 포함 단면 각도 슬라이더
-        document.getElementById('sliderSliceAngle').addEventListener('input', (e) => {
-          state.sliceAngle = Number(e.target.value);
-          document.getElementById('sliceAngleDisplay').textContent = `${state.sliceAngle}°`;
-          updateStageStatusPill();
-          rebuild3DSolid();
-        });
-
-        // 유리 절단판 / 잘린 부분 흐리게 보기 체크박스 동기화
-        const chkCutH = document.getElementById('chkShowCutPlane');
-        const chkCutA = document.getElementById('chkShowCutPlaneAxial');
-        const syncCutPlane = (checked) => {
-          state.showCutPlane = checked;
-          chkCutH.checked = checked;
-          chkCutA.checked = checked;
-          rebuild3DSolid();
-        };
-        chkCutH.addEventListener('change', (e) => syncCutPlane(e.target.checked));
-        chkCutA.addEventListener('change', (e) => syncCutPlane(e.target.checked));
-
-        const chkGhostH = document.getElementById('chkShowGhostHalf');
-        const chkGhostA = document.getElementById('chkShowGhostHalfAxial');
-        const syncGhostHalf = (checked) => {
-          state.showGhostHalf = checked;
-          chkGhostH.checked = checked;
-          chkGhostA.checked = checked;
-          rebuild3DSolid();
-        };
-        chkGhostH.addEventListener('change', (e) => syncGhostHalf(e.target.checked));
-        chkGhostA.addEventListener('change', (e) => syncGhostHalf(e.target.checked));
       }
 
-      /* =====================================================================
-       * 9. 반응형 리사이즈 및 메인 애니메이션 루프
-       * ===================================================================== */
+      /** 3D 및 2D 캔버스 반응형 크기 재조정 */
       function handleResize() {
         const container = document.getElementById('threeContainer');
-        if (container && renderer && camera) {
-          const width = container.clientWidth || 600;
-          const height = container.clientHeight || 420;
-          camera.aspect = width / height;
-          camera.updateProjectionMatrix();
-          renderer.setSize(width, height);
+        if (renderer && camera && container) {
+          const w = container.clientWidth;
+          const h = container.clientHeight;
+          if (w > 0 && h > 0) {
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+          }
         }
-        resizeDrawCanvas();
-        resizeSlicePreviewCanvas();
+        renderDrawCanvas();
+        renderSlicePreview();
       }
 
-      let lastTime = 0;
+      /** 메인 렌더링 및 애니메이션 루프 */
       function animate(now) {
         requestAnimationFrame(animate);
 
-        const dt = lastTime ? Math.min(0.05, (now - lastTime) / 1000) : 0;
-        lastTime = now || 0;
+        const dt = lastFrameTime ? Math.min(0.05, (now - lastFrameTime) / 1000) : 0.016;
+        lastFrameTime = now;
 
-        // 자동 회전 애니메이션 진행
-        if (state.isPlaying && dt > 0) {
-          const nextAngle = state.rotAngle + dt * 85; // 약 4.2초에 360도 1회전
+        // 회전 애니메이션 진행
+        if (state.isPlaying) {
+          const nextAngle = state.rotAngle + dt * 95;
           if (nextAngle >= 360) {
             state.isPlaying = false;
-            updatePlayButtonsUI();
+            syncPlayButtonUI();
             setRotationAngle(360);
           } else {
             setRotationAngle(nextAngle);
           }
         }
 
-        updateCameraPosition(false);
+        // 부드러운 카메라 관성 보간
+        camState.theta += (camState.targetTheta - camState.theta) * 0.14;
+        camState.phi += (camState.targetPhi - camState.phi) * 0.14;
+        camState.radius += (camState.targetRadius - camState.radius) * 0.14;
+        updateCameraPositionImmediate();
+
         if (renderer && scene && camera) {
           renderer.render(scene, camera);
         }
@@ -2268,7 +2242,17 @@
           setRenderMode('solid');
           setCameraPreset('iso');
           handleResize();
+
           window.addEventListener('resize', handleResize);
+          window.addEventListener('orientationchange', () => setTimeout(handleResize, 200));
+
+          // 3D 컨테이너 크기 변화(모바일 비율 전환·화면 회전 등) 자동 감지
+          const threeContainer = document.getElementById('threeContainer');
+          if (typeof ResizeObserver !== 'undefined' && threeContainer) {
+            const ro = new ResizeObserver(() => handleResize());
+            ro.observe(threeContainer);
+          }
+
           requestAnimationFrame(animate);
         } catch (err) {
           console.error('초기화 중 오류 발생:', err);
